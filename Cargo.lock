@@ -709,7 +709,7 @@ dependencies = [
 [[package]]
 name = "cdch-core"
 version = "0.2.0"
-source = "git+https://github.com/siriknikita/project-ferris-rust-cdch.git?tag=v0.2.0#d597002f83e3ba04d1a7896d5631fb49fa60fd19"
+source = "git+https://github.com/siriknikita/project-ferris-rust-cdch.git?tag=v0.2.0#bc2549736b717d2e64d840fc20a16680efbf861b"
 
 [[package]]
 name = "cdch-research-studio"
@@ -1300,7 +1300,7 @@ dependencies = [
 [[package]]
 name = "ferris-cdch"
 version = "0.2.0"
-source = "git+https://github.com/siriknikita/project-ferris-rust-cdch.git?tag=v0.2.0#d597002f83e3ba04d1a7896d5631fb49fa60fd19"
+source = "git+https://github.com/siriknikita/project-ferris-rust-cdch.git?tag=v0.2.0#bc2549736b717d2e64d840fc20a16680efbf861b"
 dependencies = [
  "cdch-core",
 ]
