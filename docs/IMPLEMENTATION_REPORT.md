@@ -88,11 +88,11 @@ the new paths; centroid oracle; independent consumer; documentation; CI; licence
 
 `Cargo.toml`: `ferris-cdch = { git = "https://github.com/siriknikita/ferris-cdch.git", tag = "v0.2.0" }`.
 `Cargo.lock` (committed): `git+…?tag=v0.2.0#bc2549736b717d2e64d840fc20a16680efbf861b`.
-The tag exists only in the local Ferris repository, because pushing was not authorized.
-`scripts/use-local-ferris.sh` therefore writes a git-ignored Cargo source replacement that
-reads the same tag from a local clone. The committed files already describe the published
-state. After `git push origin v0.2.0`, delete the override
-(`scripts/use-local-ferris.sh --remove`). ADR 0004 explains why `[patch]`, path and
+During development the tag existed only locally, so `scripts/use-local-ferris.sh` wrote a
+git-ignored Cargo source replacement that read the same tag from a local clone, while the
+committed files already described the published state. Ferris has since been published
+(§19). The override is removed, and a plain `cargo build --locked` fetches commit `bc25497`
+from GitHub without credentials (verified). ADR 0004 explains why `[patch]`, path and
 `file://` dependencies were rejected (each was tried or analysed; `[patch]` fails because
 Cargo still fetches the original remote).
 
@@ -157,9 +157,12 @@ Details: `docs/PLATFORM_SUPPORT.md`.
 ## 10. CI
 
 Both repositories have `actionlint`-validated workflows with SHA-pinned actions and
-`contents: read` permissions, which have **never run**. Studio CI additionally needs the
-Ferris tag on GitHub and a `FERRIS_READ_TOKEN` secret. Its release job creates only draft
-releases, after manual approval in the `release` environment.
+`contents: read` permissions. After publication (§19) GitHub triggered them, but **no job
+started**: every run ended in `startup_failure` with the annotation "The job was not started
+because recent account payments have failed or your spending limit needs to be increased."
+This is an account billing block, not a workflow error, so CI has still **never executed**.
+Ferris is public, so Studio CI needs no credentials. The Studio's release job runs only when
+started manually on a `v*` tag, and creates a draft release.
 
 ## 11. Packaging
 
@@ -195,10 +198,10 @@ build; signed installers.
 ## 15. Running the application
 
 ```bash
-cd cdch-research-studio
-scripts/use-local-ferris.sh ../ferris        # until the Ferris tag is pushed
+git clone https://github.com/siriknikita/cdch-research-studio.git && cd cdch-research-studio
 cargo run --release -p cdch-research-studio  # or: … -- imageA.png imageB.png
-# packaged: open "dist/CDCH Research Studio.app"  (after cargo packager --release --formats app,dmg)
+# packaged: cargo packager --release --formats app,dmg, then copy "dist/CDCH Research Studio.app"
+# to /Applications (installed on the development Mac; reports Ferris bc25497)
 ```
 
 ## 16. Importing Ferris into another project
@@ -212,23 +215,43 @@ ferris-cdch = { git = "https://github.com/siriknikita/ferris-cdch.git", tag = "v
 let result = ferris_cdch::Analyzer::new().compute(&image.view(), &ferris_cdch::CdchConfig::default())?;
 ```
 
-Until the tag is pushed, use a local source replacement as in `scripts/use-local-ferris.sh`,
-or verify with `ferris/scripts/verify_independent_consumer.sh`.
+No credentials are needed (public repository). To test an unreleased Ferris revision, use
+`ferris/scripts/verify_independent_consumer.sh REPO REV` or a local source replacement
+(`scripts/use-local-ferris.sh`).
 
 ## 17. Git commits and tags
 
 | Repository | Commits (this work) | Tags |
 |---|---|---|
-| Ferris | `4c96576` public API · `d597002` benchmarks · `e19146d` docs/CI/licences · `7bcb962` report · `bc25497` merge into `main` · `ec1cac7` consumer script fix · `c97416e` inventory path fix (both after the tag; documentation and tooling only) | `v0.2.0` (annotated, on `bc25497`) |
-| Studio | `e5a0407` workspace + image-diff · `7231938` core + app · `41b75d8` interface tests · `31769fc` scaling fix, cross-check, screenshots · `97d9091` docs/CI/packaging · `0613d54` pin Ferris · (this report) | `v0.1.0` (annotated, on the final commit) |
+| Ferris | `4c96576` public API · `d597002` benchmarks · `e19146d` docs/CI/licences · `7bcb962` report · `bc25497` merge into `main` · `ec1cac7` consumer script fix · `c97416e` inventory path fix · `957ae5a` rename/public URLs, CLAUDE.md · (validation status update). Commits after the tag are documentation and tooling only. | `v0.2.0` (annotated, on `bc25497`) |
+| Studio | `e5a0407` workspace + image-diff · `7231938` core + app · `41b75d8` interface tests · `31769fc` scaling fix, cross-check, screenshots · `97d9091` docs/CI/packaging · `0613d54` pin Ferris · `87dda2a` report · `67c35b5` public Ferris URL, CLAUDE.md · (publication update) | `v0.1.0` (annotated, on the final commit) |
 
-## 18. Actions requiring explicit authorization
+## 18. Remaining actions for the owner
 
-1. **Push Ferris** (`git push origin main phase-k-library v0.2.0`). The remote is private;
-   pushing changes what collaborators see.
-2. **Create a remote for the Studio** and push it, if desired.
-3. **CI secrets**: a read-only token for the Ferris repository (`FERRIS_READ_TOKEN`) and a
-   `release` environment with required reviewers.
-4. **Signing**: Apple Developer ID / notarization, Windows code-signing certificate.
-5. **Confirm the licence choice** (MIT OR Apache-2.0 for the Studio, Slint under its
-   royalty-free licence) before distributing binaries.
+1. **Fix GitHub billing** (Settings → Billing & plans): until then no Actions job runs in
+   either repository, and Linux/Windows remain unverified.
+2. **Signing**: Apple Developer ID / notarization, Windows code-signing certificate.
+3. **Studio visibility**: the repository is private. Make it public with
+   `gh repo edit siriknikita/cdch-research-studio --visibility public --accept-visibility-change-consequences`
+   if desired.
+4. **Confirm the licence choice** (MIT OR Apache-2.0, Slint under its royalty-free
+   licence) before distributing binaries.
+
+## 19. Publication (2026-11-18, authorized by the owner)
+
+* Before publication, the Ferris history was audited. There were no secret patterns or
+  credential files in any commit; the only images are the study's own plots; there are no
+  photographs. Published along with the code are the commit author's university e-mail
+  address and numeric features and trained models derived from DIV2K in `study/`.
+* `project-ferris-rust-cdch` was renamed to **`ferris-cdch`** (GitHub redirects the old URL),
+  and `main`, all phase branches (including `phase-k-library`) and tag `v0.2.0` were pushed.
+  The repository was made **public** and given a description and topics. Anonymous access
+  was verified (HTTP 200, tag → `bc25497`).
+* `cdch-research-studio` was created as a **private** repository and `main` and `v0.1.0`
+  were pushed.
+* The Studio now fetches Ferris from GitHub. After removing the local override:
+  `cargo build --locked --release` OK, 35/35 tests, clippy clean, self-test OK.
+* A `release` environment exists in the Studio repository. Required reviewers and tag
+  policies were rejected by GitHub for a private repository on the current plan; the
+  release job is manual-only instead.
+* CI was triggered by the pushes; all runs ended in `startup_failure` (billing; §10).

@@ -69,5 +69,7 @@ Verified by command, not by hand:
 
 `.github/workflows/ci.yml` (validated with `actionlint`) defines lint, tests and release
 builds on Ubuntu, macOS and Windows, a GUI smoke test under Xvfb on Linux, packaging on all
-three, a manually approved draft release for tags, and a RustSec audit. **It has not run
-yet**; see docs/PLATFORM_SUPPORT.md.
+three, a manually triggered draft release for tags, and a RustSec audit. The repository is
+on GitHub and pushes trigger the workflow, but **no job has executed yet**: GitHub refuses to
+start jobs because of an account billing problem (`startup_failure`, "recent account
+payments have failed or your spending limit needs to be increased").

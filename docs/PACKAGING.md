@@ -33,8 +33,10 @@ Both need certificates owned by the publisher and are outside this repository.
 ## Release artifacts in CI
 
 The `package` job uploads the packages of each runner as workflow artifacts. The `release`
-job runs only for `v*` tags, waits for approval in the protected `release` environment,
-and creates a **draft** GitHub release. Nothing is published automatically.
+job runs only when started manually (Actions → CI → Run workflow, selecting a `v*` tag)
+and creates a **draft** GitHub release. Nothing is published automatically. (Required
+reviewers and tag policies on the `release` environment are not available for private
+repositories on the current GitHub plan; the manual trigger is the safeguard.)
 
 ## Size
 

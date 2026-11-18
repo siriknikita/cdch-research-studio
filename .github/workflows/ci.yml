@@ -110,11 +110,12 @@ jobs:
           path: dist/*
           if-no-files-found: error
 
-  # Publishing is never automatic: it runs only for version tags, waits for approval
-  # in the protected "release" environment, and creates a DRAFT release.
+  # Publishing is never automatic: this job runs only when started by hand
+  # ("Run workflow" on a v* tag) and creates a DRAFT release. Required reviewers can be
+  # added to the "release" environment on plans that support them.
   release:
-    name: Draft release (manual approval)
-    if: startsWith(github.ref, 'refs/tags/v')
+    name: Draft release (manual trigger)
+    if: github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/tags/v')
     needs: package
     runs-on: ubuntu-latest
     environment: release
