@@ -1,0 +1,183 @@
+// The contract between the Rust controller and the interface. Rust writes results
+// into these globals and implements their callbacks; components only read them.
+
+
+export struct ImageCard {
+    loaded: bool,
+    name: string,
+    summary: string,
+    preview: image,
+    width: int,
+    height: int,
+}
+
+export struct Metric {
+    label: string,
+    value: string,
+    hint: string,
+}
+
+export global AppState {
+    // 0 single-image CDCH, 1 image difference, 2 CDCH comparison, 3 settings & about
+    in-out property <int> screen: 0;
+    in-out property <bool> sidebar-collapsed: false;
+    in-out property <bool> presentation: false;
+    in-out property <bool> nav-right: false;
+    in-out property <float> ui-scale: 1.0;
+    in-out property <int> alpha-choice: 0;
+    in-out property <bool> export-file-names: true;
+    in property <string> notice;
+    in property <bool> notice-error;
+    in property <string> app-version;
+    in property <string> ferris-version;
+    in property <string> ferris-source;
+    in property <string> canonical-sha;
+    in property <string> platform;
+    // Optional overlap avoidance (Windows only).
+    in property <bool> overlap-available;
+    in-out property <bool> overlap-avoidance: false;
+
+    callback settings-changed();
+    callback overlap-toggled();
+    callback apply-scale();
+    callback restore-standard-layout();
+    callback dismiss-notice();
+    callback open-for-current-screen();
+    callback run-current-screen();
+    callback export-current-screen();
+}
+
+export global SingleState {
+    in property <ImageCard> image;
+    in property <bool> busy;
+    in property <bool> has-result;
+    in property <string> status: "Open an image to begin.";
+    in property <bool> status-error;
+
+    in-out property <string> center-x-text: "0";
+    in-out property <string> center-y-text: "0";
+    in property <string> center-error;
+    in property <float> center-x;
+    in property <float> center-y;
+    in-out property <int> angle-step: 1;
+    in property <int> n-rays: 360;
+    in-out property <bool> auto-recompute: true;
+    in-out property <int> preprocess: 0;
+    in property <string> preprocess-note;
+    in-out property <int> centroid-min: 0;
+    in-out property <int> centroid-max: 255;
+
+    in property <image> map;
+    in property <string> summary;
+    in-out property <int> selected-ray: 0;
+    in property <string> ray-title;
+    in property <string> ray-cdf-path;
+    in property <string> ray-count-bars;
+    in property <string> ray-count-max;
+    in property <float> ray-end-x;
+    in property <float> ray-end-y;
+    in property <[[StandardListViewItem]]> ray-table;
+    in-out property <string> probe-text;
+
+    callback open-image();
+    callback compute();
+    callback params-changed();
+    callback pick-center(float, float);
+    callback image-center();
+    callback archived-center();
+    callback intensity-centroid();
+    callback reset-defaults();
+    callback export-bundle();
+    callback save-map-png();
+    callback ray-changed(int);
+    callback probe(int, int) -> string;
+}
+
+export global DiffState {
+    in property <ImageCard> a;
+    in property <ImageCard> b;
+    in property <bool> busy;
+    in property <bool> has-result;
+    in property <string> status: "Open images A and B.";
+    in property <bool> status-error;
+
+    in-out property <int> measure: 0;
+    in-out property <float> tolerance: 10;
+    in-out property <bool> percent: false;
+    in-out property <int> bin-width: 4;
+    in-out property <int> style: 0;
+    in-out property <int> scale: 1;
+    in-out property <int> alignment: 0;
+    in property <bool> size-mismatch;
+    in property <string> alignment-note;
+
+    in property <image> map;
+    in property <int> map-width;
+    in property <int> map-height;
+    in property <image> aligned-a;
+    in property <image> aligned-b;
+    in property <[Metric]> stats;
+    in property <string> pos-bars;
+    in property <string> neg-bars;
+    in property <string> hist-y-max;
+    in property <string> cdf-pos-path;
+    in property <string> cdf-neg-path;
+    in-out property <float> zoom: 0;
+    in-out property <length> pan-x;
+    in-out property <length> pan-y;
+    in-out property <string> probe-text;
+
+    callback open-a();
+    callback open-b();
+    callback swap();
+    callback recompute();
+    callback params-changed();
+    callback export-bundle();
+    callback save-map-png();
+    callback probe(int, int) -> string;
+}
+
+export global CompareState {
+    in property <ImageCard> a;
+    in property <ImageCard> b;
+    in property <bool> busy;
+    in property <bool> has-result;
+    in property <string> status: "Open images A and B, or use the pair from the Image difference screen.";
+    in property <bool> status-error;
+
+    in-out property <int> angle-step: 1;
+    in property <int> n-rays: 360;
+    in-out property <int> center-mode: 0;
+    in-out property <int> preprocess: 0;
+
+    in property <image> map-a;
+    in property <image> map-b;
+    in property <image> map-signed;
+    in property <image> map-abs;
+    in property <string> max-abs-label;
+    in property <[Metric]> metrics;
+    in property <string> by-angle-path;
+    in property <string> by-angle-max;
+    in property <string> by-intensity-path;
+    in property <string> by-intensity-max;
+    in property <string> dist-bars;
+    in property <string> dist-cdf-path;
+    in property <string> dist-y-max;
+    in-out property <int> selected-ray: 0;
+    in property <string> ray-title;
+    in property <string> ray-a-path;
+    in property <string> ray-b-path;
+    in property <string> ray-delta-path;
+    in property <string> ray-delta-max;
+    in-out property <string> probe-text;
+
+    callback open-a();
+    callback open-b();
+    callback use-difference-pair();
+    callback compute();
+    callback params-changed();
+    callback export-bundle();
+    callback save-map-png();
+    callback ray-changed(int);
+    callback probe(int, int, int) -> string;
+}

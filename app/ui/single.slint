@@ -1,0 +1,329 @@
+import { Button, CheckBox, ComboBox, LineEdit, ScrollView, Slider, SpinBox, StandardTableView } from "std-widgets.slint";
+import { Theme } from "theme.slint";
+import { SingleState } from "state.slint";
+import { Panel, SectionLabel, Note, ErrorText, StatusLine, ImageCanvas, MatrixView, Chart } from "widgets.slint";
+
+export component SingleScreen inherits Rectangle {
+    background: Theme.bg;
+
+    HorizontalLayout {
+        padding: Theme.pad;
+        spacing: Theme.gap;
+
+        // ---------- Controls ----------
+        controls := ScrollView {
+            width: Theme.control-panel-width;
+            VerticalLayout {
+                // Bound to the visible width so panels never extend under the scroll bar.
+                width: controls.visible-width - 12px;
+                spacing: Theme.gap;
+                alignment: start;
+                Panel {
+                    title: "Input image";
+                    subtitle: "Processed locally on this computer.";
+                    Button {
+                        text: "Open image…";
+                        primary: !SingleState.image.loaded;
+                        accessible-label: "Open image";
+                        clicked => { SingleState.open-image(); }
+                    }
+                    Text {
+                        text: SingleState.image.loaded ? SingleState.image.name : "No image selected";
+                        font-size: Theme.font-body;
+                        color: Theme.text;
+                        overflow: elide;
+                    }
+                    if SingleState.image.loaded : Note { text: SingleState.image.summary; }
+                    SectionLabel { text: "Preprocessing"; }
+                    ComboBox {
+                        model: ["Original pixels (no resizing)", "Fit within 500 × 500 (Workbench canvas)"];
+                        current-index <=> SingleState.preprocess;
+                        accessible-label: "Preprocessing";
+                        selected => { SingleState.params-changed(); }
+                    }
+                    if SingleState.preprocess-note != "" : Note { text: SingleState.preprocess-note; }
+                }
+
+                Panel {
+                    title: "Parameters";
+                    subtitle: "Click the image to move the ray centre.";
+                    HorizontalLayout {
+                        spacing: 8px;
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            spacing: 4px;
+                            SectionLabel { text: "Centre X (px)"; }
+                            LineEdit {
+                                text <=> SingleState.center-x-text;
+                                min-width: 60px;
+                                input-type: decimal;
+                                accessible-label: "Centre X in pixels";
+                                edited => { SingleState.params-changed(); }
+                            }
+                        }
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            spacing: 4px;
+                            SectionLabel { text: "Centre Y (px)"; }
+                            LineEdit {
+                                text <=> SingleState.center-y-text;
+                                min-width: 60px;
+                                input-type: decimal;
+                                accessible-label: "Centre Y in pixels";
+                                edited => { SingleState.params-changed(); }
+                            }
+                        }
+                    }
+                    if SingleState.center-error != "" : ErrorText { text: SingleState.center-error; }
+                    HorizontalLayout {
+                        spacing: 8px;
+                        Button {
+                            text: "Image centre";
+                            enabled: SingleState.image.loaded;
+                            accessible-label: "Set centre to the image midpoint, width over 2 and height over 2";
+                            clicked => { SingleState.image-center(); }
+                        }
+                        Button {
+                            text: "Archived centre";
+                            enabled: SingleState.image.loaded;
+                            accessible-label: "Set centre to the archived research protocol, integer half width and height";
+                            clicked => { SingleState.archived-center(); }
+                        }
+                    }
+                    Note { text: "Image centre = (w/2, h/2). Archived centre = (w//2, h//2), as in the research pipeline."; }
+                    HorizontalLayout {
+                        spacing: 8px;
+                        VerticalLayout {
+                            spacing: 4px;
+                            SectionLabel { text: "Angle step (°)"; }
+                            SpinBox {
+                                minimum: 1;
+                                maximum: 360;
+                                value <=> SingleState.angle-step;
+                                accessible-label: "Angle step in degrees";
+                                edited => { SingleState.params-changed(); }
+                            }
+                        }
+                        VerticalLayout {
+                            alignment: end;
+                            Text {
+                                text: "\{SingleState.n-rays} rays";
+                                font-size: Theme.font-body;
+                                color: Theme.text2;
+                                vertical-alignment: center;
+                                height: 32px;
+                            }
+                        }
+                    }
+                    Slider {
+                        minimum: 1;
+                        maximum: 30;
+                        value: min(30, SingleState.angle-step);
+                        accessible-label: "Angle step slider, 1 to 30 degrees";
+                        changed(v) => {
+                            if (round(v) != SingleState.angle-step) {
+                                SingleState.angle-step = round(v);
+                                SingleState.params-changed();
+                            }
+                        }
+                    }
+                    HorizontalLayout {
+                        Note { text: "1° · detailed"; horizontal-stretch: 1; }
+                        Note { text: "30° · fast"; horizontal-alignment: right; }
+                    }
+                    CheckBox {
+                        text: "Recompute automatically";
+                        checked <=> SingleState.auto-recompute;
+                        toggled => { SingleState.params-changed(); }
+                    }
+                    HorizontalLayout {
+                        spacing: 8px;
+                        Button {
+                            text: "Compute CDCH";
+                            primary: true;
+                            enabled: SingleState.image.loaded && !SingleState.busy;
+                            accessible-label: "Compute CDCH";
+                            clicked => { SingleState.compute(); }
+                        }
+                        Button {
+                            text: "Reset to defaults";
+                            accessible-label: "Reset parameters to defaults";
+                            clicked => { SingleState.reset-defaults(); }
+                        }
+                    }
+                }
+
+                Panel {
+                    title: "Centre by intensity";
+                    subtitle: "Move the centre to the centroid of pixels whose luma lies in [min, max] (original tool feature).";
+                    HorizontalLayout {
+                        spacing: 8px;
+                        VerticalLayout {
+                            spacing: 4px;
+                            SectionLabel { text: "Min"; }
+                            SpinBox { minimum: 0; maximum: 255; value <=> SingleState.centroid-min; accessible-label: "Minimum intensity"; }
+                        }
+                        VerticalLayout {
+                            spacing: 4px;
+                            SectionLabel { text: "Max"; }
+                            SpinBox { minimum: 0; maximum: 255; value <=> SingleState.centroid-max; accessible-label: "Maximum intensity"; }
+                        }
+                    }
+                    Button {
+                        text: "Find centre";
+                        enabled: SingleState.image.loaded;
+                        accessible-label: "Find centre by intensity";
+                        clicked => { SingleState.intensity-centroid(); }
+                    }
+                }
+
+                Panel {
+                    title: "Export";
+                    subtitle: "CSV and NumPy data, PNG map and a manifest with provenance.";
+                    Button {
+                        text: "Export results…";
+                        enabled: SingleState.has-result;
+                        accessible-label: "Export single-image results";
+                        clicked => { SingleState.export-bundle(); }
+                    }
+                    Button {
+                        text: "Save map as PNG…";
+                        enabled: SingleState.has-result;
+                        accessible-label: "Save CDCH map as PNG";
+                        clicked => { SingleState.save-map-png(); }
+                    }
+                    if !SingleState.has-result : Note { text: "Available after a CDCH has been computed."; }
+                }
+            }
+        }
+
+        // ---------- Results ----------
+        results := ScrollView {
+            horizontal-stretch: 1;
+            VerticalLayout {
+                width: results.visible-width - 12px;
+                spacing: Theme.gap;
+                alignment: start;
+                StatusLine {
+                    busy: SingleState.busy;
+                    text: SingleState.status;
+                    error: SingleState.status-error;
+                }
+                HorizontalLayout {
+                    spacing: Theme.gap;
+                    Panel {
+                        title: "Image";
+                        subtitle: SingleState.image.loaded ? "Red dot: ray centre · yellow line: selected ray" : "";
+                        horizontal-stretch: 1;
+                        ImageCanvas {
+                            height: 300px;
+                            source: SingleState.image.preview;
+                            img-width: SingleState.image.width;
+                            img-height: SingleState.image.height;
+                            loaded: SingleState.image.loaded;
+                            empty-text: "Open an image to begin";
+                            show-marker: SingleState.center-error == "";
+                            marker-x: SingleState.center-x;
+                            marker-y: SingleState.center-y;
+                            show-ray: SingleState.has-result && SingleState.center-error == "";
+                            ray-x: SingleState.ray-end-x;
+                            ray-y: SingleState.ray-end-y;
+                            clickable: true;
+                            picked(x, y) => { SingleState.pick-center(x, y); }
+                        }
+                    }
+                    Panel {
+                        title: "CDCH";
+                        subtitle: "Brightness = cumulative fraction F of the ray's samples at or below each intensity.";
+                        horizontal-stretch: 1;
+                        MatrixView {
+                            title: "\{SingleState.n-rays} rays × 256 intensities";
+                            subtitle: "";
+                            source: SingleState.map;
+                            cols: SingleState.n-rays;
+                            angle-step: SingleState.angle-step;
+                            has-data: SingleState.has-result;
+                            selected-col: SingleState.selected-ray;
+                            plot-height: 236px;
+                            hover(c, r) => { SingleState.probe-text = SingleState.probe(c, r); }
+                            leave => { SingleState.probe-text = ""; }
+                            select(c) => {
+                                SingleState.selected-ray = c;
+                                SingleState.ray-changed(c);
+                            }
+                        }
+                        Text {
+                            text: SingleState.probe-text != "" ? SingleState.probe-text : "Point at the map to read values; click to inspect a ray.";
+                            font-size: Theme.font-small;
+                            color: SingleState.probe-text != "" ? Theme.text : Theme.text3;
+                            font-family: "monospace";
+                            wrap: word-wrap;
+                        }
+                    }
+                }
+                if SingleState.has-result : Note { text: SingleState.summary; }
+                Panel {
+                    title: "Ray inspector";
+                    subtitle: "Numerical values of one ray. Use the slider or click the map.";
+                    HorizontalLayout {
+                        spacing: 10px;
+                        Text {
+                            text: SingleState.ray-title;
+                            font-size: Theme.font-body;
+                            color: Theme.text;
+                            vertical-alignment: center;
+                            min-width: 220px;
+                        }
+                        Slider {
+                            horizontal-stretch: 1;
+                            enabled: SingleState.has-result;
+                            minimum: 0;
+                            maximum: max(0, SingleState.n-rays - 1);
+                            value: SingleState.selected-ray;
+                            accessible-label: "Selected ray";
+                            changed(v) => {
+                                if (round(v) != SingleState.selected-ray) {
+                                    SingleState.selected-ray = round(v);
+                                    SingleState.ray-changed(round(v));
+                                }
+                            }
+                        }
+                    }
+                    HorizontalLayout {
+                        spacing: Theme.gap;
+                        Chart {
+                            horizontal-stretch: 1;
+                            title: "Cumulative histogram F(b) of the selected ray";
+                            x-label: "intensity b";
+                            x-min-label: "0";
+                            x-mid-label: "128";
+                            x-max-label: "255";
+                            y-max-label: "1";
+                            path1: SingleState.ray-cdf-path;
+                            color1: Theme.accent;
+                            legend1: "F(b)";
+                        }
+                        Chart {
+                            horizontal-stretch: 1;
+                            title: "Sample counts per intensity (selected ray)";
+                            x-label: "intensity b";
+                            x-min-label: "0";
+                            x-mid-label: "128";
+                            x-max-label: "255";
+                            y-max-label: SingleState.ray-count-max;
+                            path1: SingleState.ray-count-bars;
+                            bars1: true;
+                            color1: Theme.text2;
+                            legend1: "count";
+                        }
+                    }
+                    StandardTableView {
+                        height: 220px;
+                        columns: [{ title: "Intensity" }, { title: "Count" }, { title: "Cumulative count" }, { title: "F (exact)" }];
+                        rows: SingleState.ray-table;
+                    }
+                }
+            }
+        }
+    }
+}

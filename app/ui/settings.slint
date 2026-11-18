@@ -1,0 +1,167 @@
+import { AboutSlint, Button, CheckBox, ComboBox, ScrollView, Slider, Switch } from "std-widgets.slint";
+import { Theme } from "theme.slint";
+import { AppState } from "state.slint";
+import { Panel, SectionLabel, Note } from "widgets.slint";
+
+component Shortcut inherits HorizontalLayout {
+    in property <string> keys;
+    in property <string> action;
+    spacing: 12px;
+    Text { text: root.keys; font-family: "monospace"; font-size: Theme.font-small; color: Theme.text; width: 150px; }
+    Text { text: root.action; font-size: Theme.font-small; color: Theme.text2; wrap: word-wrap; horizontal-stretch: 1; }
+}
+
+export component SettingsScreen inherits Rectangle {
+    background: Theme.bg;
+    ScrollView {
+        HorizontalLayout {
+            padding: Theme.pad;
+            spacing: Theme.gap;
+            alignment: start;
+            VerticalLayout {
+                spacing: Theme.gap;
+                width: 460px;
+                alignment: start;
+                Panel {
+                    title: "Appearance and layout";
+                    Switch {
+                        text: "Dark theme";
+                        checked <=> Theme.dark;
+                        toggled => { AppState.settings-changed(); }
+                    }
+                    SectionLabel { text: "Interface size: \{round(AppState.ui-scale * 100)} %"; }
+                    HorizontalLayout {
+                        spacing: 8px;
+                        Button {
+                            text: "−";
+                            accessible-label: "Smaller interface";
+                            clicked => {
+                                AppState.ui-scale = max(0.8, round((AppState.ui-scale - 0.1) * 10) / 10);
+                                AppState.apply-scale();
+                            }
+                        }
+                        Slider {
+                            horizontal-stretch: 1;
+                            minimum: 80;
+                            maximum: 200;
+                            value: AppState.ui-scale * 100;
+                            accessible-label: "Interface size in percent";
+                            released(v) => {
+                                AppState.ui-scale = round(v / 10) / 10;
+                                AppState.apply-scale();
+                            }
+                        }
+                        Button {
+                            text: "+";
+                            accessible-label: "Larger interface";
+                            clicked => {
+                                AppState.ui-scale = min(2.0, round((AppState.ui-scale + 0.1) * 10) / 10);
+                                AppState.apply-scale();
+                            }
+                        }
+                    }
+                    CheckBox {
+                        text: "Collapse the navigation sidebar";
+                        checked <=> AppState.sidebar-collapsed;
+                        toggled => { AppState.settings-changed(); }
+                    }
+                    CheckBox {
+                        text: "Navigation on the right side";
+                        checked <=> AppState.nav-right;
+                        toggled => { AppState.settings-changed(); }
+                    }
+                    CheckBox {
+                        text: "Presentation mode (larger interface, compact navigation)";
+                        checked <=> AppState.presentation;
+                        toggled => { AppState.apply-scale(); }
+                    }
+                    Note { text: "Presentation mode keeps every control away from the top edge, where video-conferencing toolbars usually appear. If the left edge is covered, move the navigation to the right."; }
+                    CheckBox {
+                        text: "Move navigation away from overlapping windows (experimental)";
+                        enabled: AppState.overlap-available;
+                        checked <=> AppState.overlap-avoidance;
+                        toggled => { AppState.overlap-toggled(); }
+                    }
+                    Note {
+                        text: AppState.overlap-available
+                            ? "Checks every 2 s whether other windows cover the navigation edge and switches sides if the other side is clearer. Only window positions are read; titles and contents are not, and no other window is changed."
+                            : "Available on Windows only. This platform cannot list other windows, so this option is unavailable here.";
+                    }
+                    Button {
+                        text: "Restore standard layout";
+                        accessible-label: "Restore standard layout";
+                        clicked => { AppState.restore-standard-layout(); }
+                    }
+                }
+                Panel {
+                    title: "Analysis";
+                    SectionLabel { text: "Transparent pixels (all analyses)"; }
+                    ComboBox {
+                        model: ["Ignore transparency (use stored colours)", "Composite over white", "Composite over black"];
+                        current-index <=> AppState.alpha-choice;
+                        accessible-label: "Transparency handling";
+                        selected => { AppState.settings-changed(); }
+                    }
+                    Note { text: "CDCH reads only R, G and B. Ignoring transparency matches the archived research pipeline. The choice is recorded in every export."; }
+                    CheckBox {
+                        text: "Record source file names in exports";
+                        checked <=> AppState.export-file-names;
+                        toggled => { AppState.settings-changed(); }
+                    }
+                    Note { text: "Exports always record a SHA-256 of each source file and never record folder paths."; }
+                }
+                Panel {
+                    title: "Keyboard shortcuts";
+                    subtitle: "Ctrl means ⌘ (Command) on macOS.";
+                    Shortcut { keys: "Ctrl+1 / 2 / 3"; action: "Single-image CDCH / Image difference / CDCH comparison"; }
+                    Shortcut { keys: "Ctrl+,"; action: "Settings and about"; }
+                    Shortcut { keys: "Ctrl+O"; action: "Open an image for the current screen (A on comparison screens)"; }
+                    Shortcut { keys: "Ctrl+Shift+O"; action: "Open image B on comparison screens"; }
+                    Shortcut { keys: "Ctrl+Enter or F5"; action: "Compute on the current screen"; }
+                    Shortcut { keys: "Ctrl+E"; action: "Export results of the current screen"; }
+                    Shortcut { keys: "Ctrl+B"; action: "Collapse or expand the navigation"; }
+                    Shortcut { keys: "Ctrl+= / Ctrl+- / Ctrl+0"; action: "Larger / smaller / standard interface size"; }
+                    Shortcut { keys: "Ctrl+Shift+P"; action: "Presentation mode on or off"; }
+                    Shortcut { keys: "Ctrl+T"; action: "Light or dark theme"; }
+                    Shortcut { keys: "Esc"; action: "Leave presentation mode"; }
+                    Shortcut { keys: "Tab / Shift+Tab"; action: "Move between controls"; }
+                }
+            }
+            VerticalLayout {
+                spacing: Theme.gap;
+                width: 460px;
+                alignment: start;
+                Panel {
+                    title: "About CDCH Research Studio";
+                    Text {
+                        text: "Version \{AppState.app-version} · \{AppState.platform}";
+                        color: Theme.text;
+                        font-size: Theme.font-body;
+                    }
+                    Note { text: "A native, offline desktop application for research with the CDCH (cumulative directional colour histogram) algorithm. All images are processed locally; nothing is uploaded, and the application makes no network connections."; }
+                    SectionLabel { text: "CDCH implementation"; }
+                    Text {
+                        text: "Ferris \{AppState.ferris-version}";
+                        color: Theme.text;
+                        font-size: Theme.font-body;
+                    }
+                    Text {
+                        text: AppState.ferris-source;
+                        color: Theme.text2;
+                        font-size: 11.5px;
+                        font-family: "monospace";
+                        wrap: word-wrap;
+                    }
+                    Note { text: "Ferris reproduces the canonical JavaScript ip-1.js bit for bit (SHA-256 \{AppState.canonical-sha})."; }
+                    SectionLabel { text: "Licences"; }
+                    Note { text: "CDCH Research Studio and Ferris are available under MIT OR Apache-2.0. The interface is built with Slint, used under the Slint Royalty-free Desktop, Mobile, and Web Applications License 2.0."; }
+                }
+                Panel {
+                    AboutSlint {
+                        preferred-height: 200px;
+                    }
+                }
+            }
+        }
+    }
+}

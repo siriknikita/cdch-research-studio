@@ -38,7 +38,11 @@ pub enum RenderStyle {
 fn lerp(from: [u8; 3], to: [u8; 3], t: f64) -> [u8; 3] {
     let t = t.clamp(0.0, 1.0);
     let mix = |a: u8, b: u8| (a as f64 + (b as f64 - a as f64) * t).round() as u8;
-    [mix(from[0], to[0]), mix(from[1], to[1]), mix(from[2], to[2])]
+    [
+        mix(from[0], to[0]),
+        mix(from[1], to[1]),
+        mix(from[2], to[2]),
+    ]
 }
 
 /// Render the difference map as RGBA8 (`width * height * 4` bytes).
@@ -75,9 +79,7 @@ pub fn render_rgba(
         RenderStyle::WorkbenchOverlay => {
             let max_pos = result.stats.max_positive.max(1.0);
             let max_neg = (-result.stats.min_negative).max(1.0);
-            let level = |m: f64, max: f64| {
-                ((m - t) / (max - t).max(1.0)).clamp(0.0, 1.0) * 255.0
-            };
+            let level = |m: f64, max: f64| ((m - t) / (max - t).max(1.0)).clamp(0.0, 1.0) * 255.0;
             for (i, &d) in result.signed.iter().enumerate() {
                 let base = a
                     .map(|img| {

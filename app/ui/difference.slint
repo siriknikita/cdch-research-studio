@@ -1,0 +1,290 @@
+import { Button, CheckBox, ComboBox, LineEdit, ScrollView, Slider, SpinBox } from "std-widgets.slint";
+import { Theme } from "theme.slint";
+import { DiffState } from "state.slint";
+import { Panel, SectionLabel, Note, ErrorText, StatusLine, ImageSlot, SyncedViewer, Chart, MetricGrid, LegendItem } from "widgets.slint";
+
+export component DifferenceScreen inherits Rectangle {
+    background: Theme.bg;
+
+    HorizontalLayout {
+        padding: Theme.pad;
+        spacing: Theme.gap;
+
+        controls := ScrollView {
+            width: Theme.control-panel-width;
+            VerticalLayout {
+                // Bound to the visible width so panels never extend under the scroll bar.
+                width: controls.visible-width - 12px;
+                spacing: Theme.gap;
+                alignment: start;
+                Panel {
+                    title: "Images";
+                    subtitle: "D = A − B. Red: A brighter. Blue: B brighter.";
+                    HorizontalLayout {
+                        spacing: 8px;
+                        ImageSlot {
+                            label: "A";
+                            role-text: "minuend";
+                            card: DiffState.a;
+                            button-text: "Open A…";
+                            open => { DiffState.open-a(); }
+                        }
+                        ImageSlot {
+                            label: "B";
+                            role-text: "subtrahend";
+                            card: DiffState.b;
+                            button-text: "Open B…";
+                            open => { DiffState.open-b(); }
+                        }
+                    }
+                    Button {
+                        text: "Swap A and B";
+                        enabled: DiffState.a.loaded || DiffState.b.loaded;
+                        accessible-label: "Swap images A and B";
+                        clicked => { DiffState.swap(); }
+                    }
+                }
+
+                Panel {
+                    title: "Parameters";
+                    SectionLabel { text: "Intensity measure"; }
+                    ComboBox {
+                        model: ["Luminance (Rec. 601) — Workbench default", "Mean of R, G, B differences", "Red channel", "Green channel", "Blue channel"];
+                        current-index <=> DiffState.measure;
+                        accessible-label: "Intensity measure";
+                        selected => { DiffState.params-changed(); }
+                    }
+                    SectionLabel { text: DiffState.percent ? "Tolerance (% of 255)" : "Tolerance (levels)"; }
+                    HorizontalLayout {
+                        spacing: 8px;
+                        Slider {
+                            horizontal-stretch: 1;
+                            minimum: 0;
+                            maximum: DiffState.percent ? 100 : 255;
+                            value: DiffState.tolerance;
+                            accessible-label: "Tolerance";
+                            changed(v) => {
+                                if (round(v) != DiffState.tolerance) {
+                                    DiffState.tolerance = round(v);
+                                    DiffState.params-changed();
+                                }
+                            }
+                        }
+                        SpinBox {
+                            width: 96px;
+                            minimum: 0;
+                            maximum: DiffState.percent ? 100 : 255;
+                            value: round(DiffState.tolerance);
+                            accessible-label: "Exact tolerance";
+                            edited(v) => {
+                                DiffState.tolerance = v;
+                                DiffState.params-changed();
+                            }
+                        }
+                    }
+                    CheckBox {
+                        text: "Tolerance in percent (0–100 %)";
+                        checked: DiffState.percent;
+                        toggled => {
+                            // Convert the value so the threshold stays the same (as in the Workbench).
+                            if (self.checked) {
+                                DiffState.tolerance = max(0, min(100, round(DiffState.tolerance * 100 / 255)));
+                            } else {
+                                DiffState.tolerance = max(0, min(255, round(DiffState.tolerance * 255 / 100)));
+                            }
+                            DiffState.percent = self.checked;
+                            DiffState.params-changed();
+                        }
+                    }
+                    Note { text: "Pixels with |D| ≤ tolerance count as unchanged."; }
+                    SectionLabel { text: "Histogram bin width (levels)"; }
+                    SpinBox {
+                        minimum: 1;
+                        maximum: 64;
+                        value <=> DiffState.bin-width;
+                        accessible-label: "Histogram bin width";
+                        edited => { DiffState.params-changed(); }
+                    }
+                    SectionLabel { text: "If the sizes differ"; }
+                    ComboBox {
+                        model: ["Do not compare (require equal size)", "Resize B to A (bilinear)", "Resize A to B (bilinear)", "Crop both to common top-left area"];
+                        current-index <=> DiffState.alignment;
+                        accessible-label: "Size handling";
+                        selected => { DiffState.params-changed(); }
+                    }
+                    if DiffState.size-mismatch && DiffState.alignment == 0 : ErrorText {
+                        text: "A and B differ in size. Choose how to align them above, or open images of equal size.";
+                    }
+                    SectionLabel { text: "Map style"; }
+                    ComboBox {
+                        model: ["Diverging on neutral background", "Workbench overlay (A shown where unchanged)"];
+                        current-index <=> DiffState.style;
+                        accessible-label: "Map style";
+                        selected => { DiffState.params-changed(); }
+                    }
+                    ComboBox {
+                        model: ["Colour scale fixed (full colour at 255 levels)", "Colour scale auto (full colour at the largest |D|)"];
+                        current-index <=> DiffState.scale;
+                        accessible-label: "Colour scale";
+                        enabled: DiffState.style == 0;
+                        selected => { DiffState.params-changed(); }
+                    }
+                    Button {
+                        text: "Recompute";
+                        primary: true;
+                        enabled: DiffState.a.loaded && DiffState.b.loaded && !DiffState.busy;
+                        accessible-label: "Recompute difference";
+                        clicked => { DiffState.recompute(); }
+                    }
+                }
+
+                Panel {
+                    title: "Export";
+                    subtitle: "Histograms (CSV), signed differences (NumPy), map (PNG), manifest.";
+                    Button {
+                        text: "Export results…";
+                        enabled: DiffState.has-result;
+                        accessible-label: "Export difference results";
+                        clicked => { DiffState.export-bundle(); }
+                    }
+                    Button {
+                        text: "Save map as PNG…";
+                        enabled: DiffState.has-result;
+                        accessible-label: "Save difference map as PNG";
+                        clicked => { DiffState.save-map-png(); }
+                    }
+                    if !DiffState.has-result : Note { text: "Available after both images are compared."; }
+                }
+            }
+        }
+
+        results := ScrollView {
+            horizontal-stretch: 1;
+            VerticalLayout {
+                width: results.visible-width - 12px;
+                spacing: Theme.gap;
+                alignment: start;
+                StatusLine {
+                    busy: DiffState.busy;
+                    text: DiffState.status;
+                    error: DiffState.status-error;
+                }
+                Panel {
+                    title: "Signed difference A − B";
+                    subtitle: "This compares pixels, not CDCH histograms (see the CDCH comparison screen).";
+                    HorizontalLayout {
+                        spacing: 8px;
+                        LegendItem { swatch: Theme.pos; text: "A brighter (D > t)"; }
+                        LegendItem { swatch: Theme.neg; text: "B brighter (D < −t)"; }
+                        LegendItem { swatch: white; text: "unchanged (|D| ≤ t)"; }
+                        Rectangle { horizontal-stretch: 1; }
+                        Text { text: "Zoom"; font-size: Theme.font-small; color: Theme.text2; vertical-alignment: center; }
+                        Button { text: "Fit"; checkable: true; checked: DiffState.zoom == 0; clicked => { DiffState.zoom = 0; } }
+                        Button { text: "1:1"; checkable: true; checked: DiffState.zoom == 1; clicked => { DiffState.zoom = 1; } }
+                        Button { text: "2×"; checkable: true; checked: DiffState.zoom == 2; clicked => { DiffState.zoom = 2; } }
+                        Button { text: "4×"; checkable: true; checked: DiffState.zoom == 4; clicked => { DiffState.zoom = 4; } }
+                    }
+                    HorizontalLayout {
+                        spacing: 8px;
+                        SyncedViewer {
+                            title: "A (aligned)";
+                            source: DiffState.aligned-a;
+                            img-width: DiffState.map-width;
+                            img-height: DiffState.map-height;
+                            loaded: DiffState.has-result;
+                            zoom: DiffState.zoom;
+                            pan-x <=> DiffState.pan-x;
+                            pan-y <=> DiffState.pan-y;
+                            probe-enabled: true;
+                            hover(x, y) => { DiffState.probe-text = DiffState.probe(x, y); }
+                            leave => { DiffState.probe-text = ""; }
+                        }
+                        SyncedViewer {
+                            title: "B (aligned)";
+                            source: DiffState.aligned-b;
+                            img-width: DiffState.map-width;
+                            img-height: DiffState.map-height;
+                            loaded: DiffState.has-result;
+                            zoom: DiffState.zoom;
+                            pan-x <=> DiffState.pan-x;
+                            pan-y <=> DiffState.pan-y;
+                            probe-enabled: true;
+                            hover(x, y) => { DiffState.probe-text = DiffState.probe(x, y); }
+                            leave => { DiffState.probe-text = ""; }
+                        }
+                        SyncedViewer {
+                            title: "Difference map";
+                            source: DiffState.map;
+                            img-width: DiffState.map-width;
+                            img-height: DiffState.map-height;
+                            loaded: DiffState.has-result;
+                            zoom: DiffState.zoom;
+                            pan-x <=> DiffState.pan-x;
+                            pan-y <=> DiffState.pan-y;
+                            probe-enabled: true;
+                            hover(x, y) => { DiffState.probe-text = DiffState.probe(x, y); }
+                            leave => { DiffState.probe-text = ""; }
+                        }
+                    }
+                    Text {
+                        text: DiffState.probe-text != "" ? DiffState.probe-text : "Point at any of the three images to read the pixel values and D.";
+                        font-size: Theme.font-small;
+                        color: DiffState.probe-text != "" ? Theme.text : Theme.text3;
+                        font-family: "monospace";
+                        wrap: word-wrap;
+                    }
+                    if DiffState.alignment-note != "" : Note { text: DiffState.alignment-note; color: Theme.text2; }
+                }
+                Panel {
+                    title: "Statistics";
+                    MetricGrid { metrics: DiffState.stats; }
+                }
+                Panel {
+                    title: "Distribution of |D|";
+                    subtitle: "Positive and negative pixels are separated before their magnitudes are binned.";
+                    HorizontalLayout {
+                        spacing: Theme.gap;
+                        Chart {
+                            horizontal-stretch: 1;
+                            title: "A brighter (red): fraction of all pixels per bin";
+                            x-label: "|A − B| level";
+                            x-min-label: "0";
+                            x-mid-label: "128";
+                            x-max-label: "256";
+                            y-max-label: DiffState.hist-y-max;
+                            path1: DiffState.pos-bars;
+                            bars1: true;
+                            color1: Theme.pos;
+                        }
+                        Chart {
+                            horizontal-stretch: 1;
+                            title: "B brighter (blue): fraction of all pixels per bin";
+                            x-label: "|A − B| level";
+                            x-min-label: "0";
+                            x-mid-label: "128";
+                            x-max-label: "256";
+                            y-max-label: DiffState.hist-y-max;
+                            path1: DiffState.neg-bars;
+                            bars1: true;
+                            color1: Theme.neg;
+                        }
+                    }
+                    Chart {
+                        title: "Cumulative distribution within each colour (each curve ends at 1)";
+                        x-label: "|A − B| level";
+                        x-min-label: "0";
+                        x-mid-label: "128";
+                        x-max-label: "256";
+                        y-max-label: "1";
+                        path1: DiffState.cdf-pos-path;
+                        color1: Theme.pos;
+                        legend1: "A > B";
+                        path2: DiffState.cdf-neg-path;
+                        color2: Theme.neg;
+                        legend2: "A < B";
+                    }
+                }
+            }
+        }
+    }
+}

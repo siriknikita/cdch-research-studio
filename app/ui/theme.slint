@@ -1,0 +1,36 @@
+// Visual tokens. Light theme by default; colours chosen for WCAG AA contrast on
+// their backgrounds (text3 on surface >= 4.5:1).
+
+export global Theme {
+    in-out property <bool> dark: false;
+
+    out property <color> bg: dark ? #121417 : #f4f5f7;
+    out property <color> surface: dark ? #1c1f23 : #ffffff;
+    out property <color> sunken: dark ? #25292e : #eef0f2;
+    out property <color> line: dark ? #3a3f46 : #dcdfe3;
+    out property <color> line-strong: dark ? #5a616b : #b9bec5;
+    out property <color> text: dark ? #eceef1 : #16191d;
+    out property <color> text2: dark ? #c3c8cf : #3f454d;
+    out property <color> text3: dark ? #9aa1aa : #5c636c;
+    out property <color> accent: dark ? #9ec1ff : #1f4fd1;
+    out property <color> accent-bg: dark ? #233554 : #e6edfd;
+    // Signed-difference colours (match the exported maps).
+    out property <color> pos: dark ? #ff8a80 : #b2182b;
+    out property <color> neg: dark ? #8ab8ff : #2166ac;
+    out property <color> ok: dark ? #7fd6a4 : #1f7a4a;
+    out property <color> error: dark ? #ff9b8f : #b3261e;
+    out property <color> error-bg: dark ? #3b1d1b : #fdecea;
+    out property <color> marker: #e53935;
+    out property <color> ray: #ffb300;
+    out property <color> series-a: dark ? #e0e0e0 : #202124;
+    out property <color> series-b: dark ? #ffb74d : #d46a00;
+
+    out property <length> radius: 10px;
+    out property <length> gap: 12px;
+    out property <length> pad: 16px;
+    out property <length> font-small: 12.5px;
+    out property <length> font-body: 14px;
+    out property <length> font-section: 15px;
+    out property <length> font-title: 20px;
+    out property <length> control-panel-width: 340px;
+}

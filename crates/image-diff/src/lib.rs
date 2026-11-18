@@ -98,7 +98,9 @@ impl<'a> RgbPlane<'a> {
     /// Borrow `width * height * 3` bytes (R, G, B per pixel, row-major).
     pub fn new(width: usize, height: usize, data: &'a [u8]) -> Result<Self, DiffError> {
         if width == 0 || height == 0 {
-            return Err(DiffError::InvalidImage(format!("{width}x{height} has no pixels")));
+            return Err(DiffError::InvalidImage(format!(
+                "{width}x{height} has no pixels"
+            )));
         }
         let expected = width
             .checked_mul(height)
@@ -110,7 +112,11 @@ impl<'a> RgbPlane<'a> {
                 data.len()
             )));
         }
-        Ok(Self { width, height, data })
+        Ok(Self {
+            width,
+            height,
+            data,
+        })
     }
     /// Width in pixels.
     pub fn width(&self) -> usize {
@@ -167,7 +173,9 @@ impl Measure {
     /// Human-readable formula.
     pub fn formula(self) -> &'static str {
         match self {
-            Measure::Luminance601 => "D = (0.299 R_A + 0.587 G_A + 0.114 B_A) - (0.299 R_B + 0.587 G_B + 0.114 B_B)",
+            Measure::Luminance601 => {
+                "D = (0.299 R_A + 0.587 G_A + 0.114 B_A) - (0.299 R_B + 0.587 G_B + 0.114 B_B)"
+            }
             Measure::MeanRgb => "D = ((R_A - R_B) + (G_A - G_B) + (B_A - B_B)) / 3",
             Measure::Channel(Channel::Red) => "D = R_A - R_B",
             Measure::Channel(Channel::Green) => "D = G_A - G_B",
@@ -241,7 +249,9 @@ impl DiffConfig {
 
     /// Histogram edges `0, w, 2w, ..., 256` (the last bin may be narrower).
     pub fn bin_edges(&self) -> Vec<u32> {
-        let mut edges: Vec<u32> = (0..MAGNITUDE_LIMIT).step_by(self.bin_width as usize).collect();
+        let mut edges: Vec<u32> = (0..MAGNITUDE_LIMIT)
+            .step_by(self.bin_width as usize)
+            .collect();
         edges.push(MAGNITUDE_LIMIT);
         edges
     }
@@ -305,15 +315,24 @@ impl DiffHistograms {
     }
     /// Bin centres, `(e_k + e_{k+1}) / 2`.
     pub fn centers(&self) -> Vec<f64> {
-        self.edges.windows(2).map(|e| (e[0] + e[1]) as f64 / 2.0).collect()
+        self.edges
+            .windows(2)
+            .map(|e| (e[0] + e[1]) as f64 / 2.0)
+            .collect()
     }
     /// Positive counts divided by all pixels (the Workbench red chart).
     pub fn positive_fraction(&self, total: u64) -> Vec<f64> {
-        self.positive.iter().map(|&c| c as f64 / total as f64).collect()
+        self.positive
+            .iter()
+            .map(|&c| c as f64 / total as f64)
+            .collect()
     }
     /// Negative counts divided by all pixels (the Workbench blue chart).
     pub fn negative_fraction(&self, total: u64) -> Vec<f64> {
-        self.negative.iter().map(|&c| c as f64 / total as f64).collect()
+        self.negative
+            .iter()
+            .map(|&c| c as f64 / total as f64)
+            .collect()
     }
     /// Cumulative positive histogram normalized by the number of positive pixels.
     pub fn cumulative_positive(&self) -> Vec<f64> {
@@ -435,8 +454,10 @@ pub fn compare(
         }
         let row = y * w * 3..(y + 1) * w * 3;
         for (pa, pb) in a.data[row.clone()]
-            .chunks_exact(3)
-            .zip(b.data[row].chunks_exact(3))
+            .as_chunks::<3>()
+            .0
+            .iter()
+            .zip(b.data[row].as_chunks::<3>().0)
         {
             let d = config.measure.diff(pa, pb);
             signed.push(d);

@@ -9,6 +9,10 @@ publish.workspace = true
 build = "build.rs"
 default-run = "cdch-research-studio"
 
+[lib]
+name = "cdch_research_studio"
+path = "src/lib.rs"
+
 [[bin]]
 name = "cdch-research-studio"
 path = "src/main.rs"

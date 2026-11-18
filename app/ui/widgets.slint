@@ -1,0 +1,595 @@
+import { Button, Spinner } from "std-widgets.slint";
+import { Theme } from "theme.slint";
+import { ImageCard, Metric } from "state.slint";
+
+// A titled card.
+export component Panel inherits Rectangle {
+    in property <string> title;
+    in property <string> subtitle;
+    background: Theme.surface;
+    border-radius: Theme.radius;
+    border-width: 1px;
+    border-color: Theme.line;
+    VerticalLayout {
+        padding: Theme.pad;
+        spacing: 10px;
+        if root.title != "" : VerticalLayout {
+            spacing: 2px;
+            Text {
+                text: root.title;
+                font-size: Theme.font-section;
+                font-weight: 600;
+                color: Theme.text;
+                accessible-role: AccessibleRole.text;
+            }
+            if root.subtitle != "" : Text {
+                text: root.subtitle;
+                font-size: Theme.font-small;
+                color: Theme.text3;
+                wrap: word-wrap;
+            }
+        }
+        @children
+    }
+}
+
+export component SectionLabel inherits Text {
+    font-size: Theme.font-small;
+    font-weight: 600;
+    color: Theme.text2;
+}
+
+export component Note inherits Text {
+    font-size: Theme.font-small;
+    color: Theme.text3;
+    wrap: word-wrap;
+}
+
+export component ErrorText inherits Text {
+    font-size: Theme.font-small;
+    color: Theme.error;
+    wrap: word-wrap;
+}
+
+// Busy indicator plus status message. Errors are shown in red on a tinted band.
+export component StatusLine inherits Rectangle {
+    in property <bool> busy;
+    in property <string> text;
+    in property <bool> error;
+    background: root.error ? Theme.error-bg : Theme.sunken;
+    border-radius: 8px;
+    min-height: 40px;
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 12px;
+        padding-top: 8px;
+        padding-bottom: 8px;
+        spacing: 10px;
+        if root.busy : Spinner {
+            width: 20px;
+            height: 20px;
+            indeterminate: true;
+        }
+        Text {
+            text: root.text;
+            color: root.error ? Theme.error : Theme.text2;
+            font-size: Theme.font-body;
+            wrap: word-wrap;
+            vertical-alignment: center;
+            accessible-role: AccessibleRole.text;
+            accessible-label: root.error ? "Error: " + root.text : root.text;
+        }
+    }
+}
+
+// An image fitted into its area, optionally with a centre marker and one ray,
+// and click-to-pick in image pixel coordinates.
+export component ImageCanvas inherits Rectangle {
+    in property <image> source;
+    in property <int> img-width;
+    in property <int> img-height;
+    in property <bool> loaded;
+    in property <string> empty-text: "No image";
+    in property <bool> show-marker;
+    in property <float> marker-x;
+    in property <float> marker-y;
+    in property <bool> show-ray;
+    in property <float> ray-x;
+    in property <float> ray-y;
+    in property <bool> clickable;
+    callback picked(float, float);
+
+    background: Theme.sunken;
+    border-radius: 8px;
+    clip: true;
+    property <float> fit: min((root.width - 16px) / (max(1, root.img-width) * 1px), (root.height - 16px) / (max(1, root.img-height) * 1px));
+    property <length> dw: root.img-width * root.fit * 1px;
+    property <length> dh: root.img-height * root.fit * 1px;
+    property <length> dx: (root.width - root.dw) / 2;
+    property <length> dy: (root.height - root.dh) / 2;
+
+    if !root.loaded : Text {
+        text: root.empty-text;
+        color: Theme.text3;
+        font-size: Theme.font-body;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        wrap: word-wrap;
+        width: root.width - 24px;
+    }
+    if root.loaded : Image {
+        x: root.dx;
+        y: root.dy;
+        width: root.dw;
+        height: root.dh;
+        source: root.source;
+        image-fit: fill;
+        image-rendering: root.fit >= 2 ? pixelated : smooth;
+    }
+    if root.loaded && root.show-ray : Path {
+        x: root.dx;
+        y: root.dy;
+        width: root.dw;
+        height: root.dh;
+        viewbox-width: max(1, root.img-width);
+        viewbox-height: max(1, root.img-height);
+        commands: "M \{root.marker-x + 0.5} \{root.marker-y + 0.5} L \{root.ray-x + 0.5} \{root.ray-y + 0.5}";
+        stroke: Theme.ray;
+        stroke-width: 3px;
+    }
+    if root.loaded && root.show-marker : Rectangle {
+        x: root.dx + (root.marker-x + 0.5) * root.fit * 1px - 7px;
+        y: root.dy + (root.marker-y + 0.5) * root.fit * 1px - 7px;
+        width: 14px;
+        height: 14px;
+        border-radius: 7px;
+        background: Theme.marker;
+        border-width: 2px;
+        border-color: white;
+    }
+    if root.clickable && root.loaded : TouchArea {
+        mouse-cursor: crosshair;
+        clicked => {
+            root.picked((self.mouse-x - root.dx) / (root.fit * 1px) - 0.5, (self.mouse-y - root.dy) / (root.fit * 1px) - 0.5);
+        }
+    }
+}
+
+// A CDCH-style matrix: x = ray (angle), y = intensity 0 (bottom) .. 255 (top).
+export component MatrixView inherits VerticalLayout {
+    in property <string> title;
+    in property <string> subtitle;
+    in property <image> source;
+    in property <int> cols: 360;
+    in property <int> angle-step: 1;
+    in property <bool> has-data;
+    in property <int> selected-col: -1;
+    in property <length> plot-height: 220px;
+    callback hover(int, int);
+    callback leave();
+    callback select(int);
+    spacing: 6px;
+
+    HorizontalLayout {
+        spacing: 8px;
+        Text {
+            text: root.title;
+            font-size: Theme.font-body;
+            font-weight: 600;
+            color: Theme.text;
+            vertical-alignment: center;
+        }
+        Text {
+            text: root.subtitle;
+            font-size: Theme.font-small;
+            color: Theme.text3;
+            vertical-alignment: center;
+            overflow: elide;
+            horizontal-stretch: 1;
+        }
+    }
+    HorizontalLayout {
+        spacing: 4px;
+        VerticalLayout {
+            width: 30px;
+            Text { text: "255"; font-size: 11px; color: Theme.text3; horizontal-alignment: right; }
+            Rectangle { vertical-stretch: 1; }
+            Text { text: "128"; font-size: 11px; color: Theme.text3; horizontal-alignment: right; }
+            Rectangle { vertical-stretch: 1; }
+            Text { text: "0"; font-size: 11px; color: Theme.text3; horizontal-alignment: right; }
+        }
+        plot := Rectangle {
+            height: root.plot-height;
+            background: Theme.sunken;
+            border-radius: 4px;
+            border-width: 1px;
+            border-color: Theme.line;
+            clip: true;
+            if root.has-data : Image {
+                width: parent.width;
+                height: parent.height;
+                source: root.source;
+                image-fit: fill;
+                image-rendering: pixelated;
+            }
+            if root.has-data && root.selected-col >= 0 : Rectangle {
+                x: (root.selected-col + 0.5) / max(1, root.cols) * parent.width - 1px;
+                width: 2px;
+                height: parent.height;
+                background: Theme.ray;
+            }
+            if !root.has-data : Text {
+                text: "No result yet";
+                color: Theme.text3;
+                font-size: Theme.font-small;
+            }
+            TouchArea {
+                enabled: root.has-data;
+                mouse-cursor: crosshair;
+                pointer-event(event) => {
+                    if (event.kind == PointerEventKind.move) {
+                        root.hover(
+                            max(0, min(root.cols - 1, floor(self.mouse-x / self.width * root.cols))),
+                            max(0, min(255, 255 - floor(self.mouse-y / self.height * 256))));
+                    }
+                }
+                clicked => {
+                    root.select(max(0, min(root.cols - 1, floor(self.mouse-x / self.width * root.cols))));
+                }
+                changed has-hover => {
+                    if (!self.has-hover) {
+                        root.leave();
+                    }
+                }
+            }
+        }
+    }
+    HorizontalLayout {
+        padding-left: 34px;
+        Text { text: "0°"; font-size: 11px; color: Theme.text3; }
+        Rectangle { horizontal-stretch: 1; }
+        Text { text: "90°"; font-size: 11px; color: Theme.text3; }
+        Rectangle { horizontal-stretch: 1; }
+        Text { text: "180°"; font-size: 11px; color: Theme.text3; }
+        Rectangle { horizontal-stretch: 1; }
+        Text { text: "270°"; font-size: 11px; color: Theme.text3; }
+        Rectangle { horizontal-stretch: 1; }
+        Text { text: "360°"; font-size: 11px; color: Theme.text3; }
+    }
+    Text {
+        text: "Ray angle → (0° up, clockwise) · intensity ↑";
+        font-size: 11px;
+        color: Theme.text3;
+        horizontal-alignment: center;
+    }
+}
+
+// Line / bar chart drawn from SVG path data in a 1000 x 1000 view box.
+export component Chart inherits VerticalLayout {
+    in property <string> title;
+    in property <string> x-label;
+    in property <string> y-label;
+    in property <string> y-max-label: "1";
+    in property <string> y-min-label: "0";
+    in property <string> x-min-label: "0";
+    in property <string> x-mid-label;
+    in property <string> x-max-label;
+    in property <string> path1;
+    in property <color> color1: Theme.accent;
+    in property <bool> bars1;
+    in property <string> legend1;
+    in property <string> path2;
+    in property <color> color2: Theme.series-b;
+    in property <bool> bars2;
+    in property <string> legend2;
+    in property <string> path3;
+    in property <color> color3: Theme.pos;
+    in property <string> legend3;
+    in property <string> zero-line-path;
+    in property <length> plot-height: 150px;
+    spacing: 4px;
+
+    HorizontalLayout {
+        spacing: 12px;
+        Text {
+            text: root.title;
+            font-size: Theme.font-small;
+            font-weight: 600;
+            color: Theme.text2;
+            horizontal-stretch: 1;
+            wrap: word-wrap;
+        }
+        if root.legend1 != "" : HorizontalLayout {
+            spacing: 4px;
+            Rectangle { width: 10px; height: 10px; y: 4px; background: root.color1; border-radius: 2px; }
+            Text { text: root.legend1; font-size: 11.5px; color: Theme.text2; }
+        }
+        if root.legend2 != "" : HorizontalLayout {
+            spacing: 4px;
+            Rectangle { width: 10px; height: 10px; y: 4px; background: root.color2; border-radius: 2px; }
+            Text { text: root.legend2; font-size: 11.5px; color: Theme.text2; }
+        }
+        if root.legend3 != "" : HorizontalLayout {
+            spacing: 4px;
+            Rectangle { width: 10px; height: 10px; y: 4px; background: root.color3; border-radius: 2px; }
+            Text { text: root.legend3; font-size: 11.5px; color: Theme.text2; }
+        }
+    }
+    HorizontalLayout {
+        spacing: 4px;
+        VerticalLayout {
+            width: 44px;
+            Text { text: root.y-max-label; font-size: 11px; color: Theme.text3; horizontal-alignment: right; }
+            Rectangle { vertical-stretch: 1; }
+            Text { text: root.y-min-label; font-size: 11px; color: Theme.text3; horizontal-alignment: right; }
+        }
+        Rectangle {
+            height: root.plot-height;
+            background: Theme.surface;
+            border-width: 1px;
+            border-color: Theme.line;
+            clip: true;
+            if root.zero-line-path != "" : Path {
+                width: parent.width;
+                height: parent.height;
+                viewbox-width: 1000;
+                viewbox-height: 1000;
+                // Stretch the 1000 x 1000 view box to the plot (Path defaults to `contain`).
+                fit: fill;
+                commands: root.zero-line-path;
+                stroke: Theme.line-strong;
+                stroke-width: 1px;
+            }
+            if root.path1 != "" : Path {
+                width: parent.width;
+                height: parent.height;
+                viewbox-width: 1000;
+                viewbox-height: 1000;
+                // Stretch the 1000 x 1000 view box to the plot (Path defaults to `contain`).
+                fit: fill;
+                commands: root.path1;
+                fill: root.bars1 ? root.color1 : transparent;
+                stroke: root.bars1 ? transparent : root.color1;
+                stroke-width: 2px;
+            }
+            if root.path2 != "" : Path {
+                width: parent.width;
+                height: parent.height;
+                viewbox-width: 1000;
+                viewbox-height: 1000;
+                // Stretch the 1000 x 1000 view box to the plot (Path defaults to `contain`).
+                fit: fill;
+                commands: root.path2;
+                fill: root.bars2 ? root.color2 : transparent;
+                stroke: root.bars2 ? transparent : root.color2;
+                stroke-width: 2px;
+            }
+            if root.path3 != "" : Path {
+                width: parent.width;
+                height: parent.height;
+                viewbox-width: 1000;
+                viewbox-height: 1000;
+                // Stretch the 1000 x 1000 view box to the plot (Path defaults to `contain`).
+                fit: fill;
+                commands: root.path3;
+                stroke: root.color3;
+                stroke-width: 2px;
+            }
+            if root.path1 == "" && root.path2 == "" && root.path3 == "" : Text {
+                text: "No data";
+                color: Theme.text3;
+                font-size: Theme.font-small;
+            }
+        }
+    }
+    HorizontalLayout {
+        padding-left: 48px;
+        Text { text: root.x-min-label; font-size: 11px; color: Theme.text3; }
+        Rectangle { horizontal-stretch: 1; }
+        Text { text: root.x-mid-label; font-size: 11px; color: Theme.text3; }
+        Rectangle { horizontal-stretch: 1; }
+        Text { text: root.x-max-label; font-size: 11px; color: Theme.text3; }
+    }
+    Text {
+        text: root.x-label + (root.y-label != "" ? "   ·   y: " + root.y-label : "");
+        font-size: 11px;
+        color: Theme.text3;
+        horizontal-alignment: center;
+        wrap: word-wrap;
+    }
+}
+
+// One numeric result.
+export component MetricTile inherits Rectangle {
+    in property <Metric> metric;
+    background: Theme.sunken;
+    border-radius: 8px;
+    min-width: 120px;
+    horizontal-stretch: 1;
+    accessible-role: AccessibleRole.text;
+    accessible-label: root.metric.label + ": " + root.metric.value;
+    VerticalLayout {
+        padding: 10px;
+        spacing: 2px;
+        Text {
+            text: root.metric.value;
+            font-size: 17px;
+            font-weight: 600;
+            color: Theme.text;
+            font-family: "monospace";
+            overflow: elide;
+        }
+        Text {
+            text: root.metric.label;
+            font-size: Theme.font-small;
+            color: Theme.text2;
+            wrap: word-wrap;
+        }
+        if root.metric.hint != "" : Text {
+            text: root.metric.hint;
+            font-size: 11px;
+            color: Theme.text3;
+            wrap: word-wrap;
+        }
+    }
+}
+
+// Rows of up to four metric tiles.
+export component MetricGrid inherits VerticalLayout {
+    in property <[Metric]> metrics;
+    spacing: 8px;
+    // Tiles are direct layout children so the layout sizes them; empty slots keep columns aligned.
+    for row in ceil(root.metrics.length / 4) : HorizontalLayout {
+        spacing: 8px;
+        for col in 4 : HorizontalLayout {
+            horizontal-stretch: 1;
+            min-width: 120px;
+            if row * 4 + col < root.metrics.length : MetricTile {
+                metric: root.metrics[row * 4 + col];
+            }
+            if row * 4 + col >= root.metrics.length : Rectangle {
+                horizontal-stretch: 1;
+            }
+        }
+    }
+}
+
+// Image input card: thumbnail, name, size and an open button.
+export component ImageSlot inherits Rectangle {
+    in property <string> label;
+    in property <string> role-text;
+    in property <ImageCard> card;
+    in property <string> button-text: "Open…";
+    callback open();
+    background: Theme.sunken;
+    border-radius: 8px;
+    horizontal-stretch: 1;
+    VerticalLayout {
+        padding: 10px;
+        spacing: 6px;
+        HorizontalLayout {
+            spacing: 6px;
+            Text { text: root.label; font-size: 18px; font-weight: 700; color: Theme.text; }
+            Text { text: root.role-text; font-size: Theme.font-small; color: Theme.text3; vertical-alignment: center; wrap: word-wrap; horizontal-stretch: 1; }
+        }
+        Rectangle {
+            height: 96px;
+            background: Theme.surface;
+            border-radius: 6px;
+            clip: true;
+            if root.card.loaded : Image {
+                width: parent.width - 8px;
+                height: parent.height - 8px;
+                source: root.card.preview;
+                image-fit: contain;
+            }
+            if !root.card.loaded : Text {
+                text: "No image";
+                color: Theme.text3;
+                font-size: Theme.font-small;
+            }
+        }
+        Text {
+            text: root.card.loaded ? root.card.name : "—";
+            font-size: Theme.font-small;
+            color: Theme.text;
+            overflow: elide;
+        }
+        Text {
+            text: root.card.loaded ? root.card.summary : "";
+            font-size: 11.5px;
+            color: Theme.text3;
+            wrap: word-wrap;
+        }
+        Button {
+            text: root.button-text;
+            accessible-label: root.button-text;
+            clicked => { root.open(); }
+        }
+    }
+}
+
+// Zoomable image viewer whose zoom and scroll position are shared with siblings.
+// zoom == 0 means "fit".
+export component SyncedViewer inherits VerticalLayout {
+    in property <string> title;
+    in property <image> source;
+    in property <int> img-width;
+    in property <int> img-height;
+    in property <bool> loaded;
+    in property <float> zoom;
+    in-out property <length> pan-x;
+    in-out property <length> pan-y;
+    in property <length> view-height: 260px;
+    in property <bool> probe-enabled;
+    callback hover(int, int);
+    callback leave();
+    spacing: 4px;
+
+    Text { text: root.title; font-size: Theme.font-small; font-weight: 600; color: Theme.text2; }
+    view := Rectangle {
+        height: root.view-height;
+        background: Theme.sunken;
+        border-radius: 6px;
+        clip: true;
+        property <float> fit: min(self.width / (max(1, root.img-width) * 1px), self.height / (max(1, root.img-height) * 1px));
+        property <float> scale: root.zoom <= 0 ? self.fit : root.zoom;
+        if !root.loaded : Text { text: "—"; color: Theme.text3; }
+        if root.loaded : Flickable {
+            width: parent.width;
+            height: parent.height;
+            content-width: max(self.width, root.img-width * view.scale * 1px);
+            content-height: max(self.height, root.img-height * view.scale * 1px);
+            content-x <=> root.pan-x;
+            content-y <=> root.pan-y;
+            img := Image {
+                x: max(0px, (view.width - root.img-width * view.scale * 1px) / 2);
+                y: max(0px, (view.height - root.img-height * view.scale * 1px) / 2);
+                width: root.img-width * view.scale * 1px;
+                height: root.img-height * view.scale * 1px;
+                source: root.source;
+                image-fit: fill;
+                image-rendering: view.scale >= 2 ? pixelated : smooth;
+                // Outline: white (unchanged) pixels stay distinguishable from the background.
+                Rectangle {
+                    border-width: 1px;
+                    border-color: Theme.line-strong;
+                }
+                TouchArea {
+                    enabled: root.probe-enabled;
+                    mouse-cursor: crosshair;
+                    pointer-event(event) => {
+                        if (event.kind == PointerEventKind.move) {
+                            root.hover(
+                                max(0, min(root.img-width - 1, floor(self.mouse-x / self.width * root.img-width))),
+                                max(0, min(root.img-height - 1, floor(self.mouse-y / self.height * root.img-height))));
+                        }
+                    }
+                    changed has-hover => {
+                        if (!self.has-hover) {
+                            root.leave();
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// Small coloured swatch with a label.
+export component LegendItem inherits HorizontalLayout {
+    in property <color> swatch;
+    in property <string> text;
+    spacing: 6px;
+    // Round swatches, so they cannot be mistaken for check boxes.
+    Rectangle {
+        width: 12px;
+        height: 12px;
+        y: 3px;
+        background: root.swatch;
+        border-radius: 6px;
+        border-width: 1px;
+        border-color: Theme.line-strong;
+    }
+    Text { text: root.text; font-size: Theme.font-small; color: Theme.text2; }
+}

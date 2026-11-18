@@ -1,0 +1,293 @@
+import { Button, ComboBox, ScrollView, Slider, SpinBox } from "std-widgets.slint";
+import { Theme } from "theme.slint";
+import { CompareState } from "state.slint";
+import { Panel, SectionLabel, Note, StatusLine, ImageSlot, MatrixView, Chart, MetricGrid, LegendItem } from "widgets.slint";
+
+export component CompareScreen inherits Rectangle {
+    background: Theme.bg;
+
+    HorizontalLayout {
+        padding: Theme.pad;
+        spacing: Theme.gap;
+
+        controls := ScrollView {
+            width: Theme.control-panel-width;
+            VerticalLayout {
+                // Bound to the visible width so panels never extend under the scroll bar.
+                width: controls.visible-width - 12px;
+                spacing: Theme.gap;
+                alignment: start;
+                Panel {
+                    title: "Images";
+                    subtitle: "Both CDCHs are computed by Ferris with the same parameters; their values are compared, not their pictures.";
+                    HorizontalLayout {
+                        spacing: 8px;
+                        ImageSlot {
+                            label: "A";
+                            role-text: "reference";
+                            card: CompareState.a;
+                            button-text: "Open A…";
+                            open => { CompareState.open-a(); }
+                        }
+                        ImageSlot {
+                            label: "B";
+                            role-text: "compared";
+                            card: CompareState.b;
+                            button-text: "Open B…";
+                            open => { CompareState.open-b(); }
+                        }
+                    }
+                    Button {
+                        text: "Use pair from Image difference";
+                        accessible-label: "Use the image pair from the Image difference screen";
+                        clicked => { CompareState.use-difference-pair(); }
+                    }
+                }
+                Panel {
+                    title: "Parameters";
+                    HorizontalLayout {
+                        spacing: 8px;
+                        VerticalLayout {
+                            spacing: 4px;
+                            SectionLabel { text: "Angle step (°)"; }
+                            SpinBox {
+                                minimum: 1;
+                                maximum: 360;
+                                value <=> CompareState.angle-step;
+                                accessible-label: "Angle step in degrees";
+                                edited => { CompareState.params-changed(); }
+                            }
+                        }
+                        VerticalLayout {
+                            alignment: end;
+                            Text { text: "\{CompareState.n-rays} rays"; font-size: Theme.font-body; color: Theme.text2; height: 32px; vertical-alignment: center; }
+                        }
+                    }
+                    SectionLabel { text: "Ray centre"; }
+                    ComboBox {
+                        model: ["Each image: archived centre (w//2, h//2)", "Each image: midpoint (w/2, h/2)", "Same relative centre as the Single-image screen"];
+                        current-index <=> CompareState.center-mode;
+                        accessible-label: "Ray centre";
+                        selected => { CompareState.params-changed(); }
+                    }
+                    SectionLabel { text: "Preprocessing"; }
+                    ComboBox {
+                        model: ["Original pixels (no resizing)", "Resize both to 256 × 256 (Workbench protocol)"];
+                        current-index <=> CompareState.preprocess;
+                        accessible-label: "Preprocessing";
+                        selected => { CompareState.params-changed(); }
+                    }
+                    Note { text: "The Workbench always resized both images to 256 × 256. Resizing changes the pixels CDCH sees; the choice is recorded in exports."; }
+                    Button {
+                        text: "Compute CDCH difference";
+                        primary: true;
+                        enabled: CompareState.a.loaded && CompareState.b.loaded && !CompareState.busy;
+                        accessible-label: "Compute CDCH difference";
+                        clicked => { CompareState.compute(); }
+                    }
+                }
+                Panel {
+                    title: "Export";
+                    subtitle: "Δ matrix (CSV, Workbench layout), A, B and Δ (NumPy), maps (PNG), statistics (JSON).";
+                    Button {
+                        text: "Export results…";
+                        enabled: CompareState.has-result;
+                        accessible-label: "Export comparison results";
+                        clicked => { CompareState.export-bundle(); }
+                    }
+                    Button {
+                        text: "Save Δ map as PNG…";
+                        enabled: CompareState.has-result;
+                        accessible-label: "Save difference map as PNG";
+                        clicked => { CompareState.save-map-png(); }
+                    }
+                    if !CompareState.has-result : Note { text: "Available after the comparison has been computed."; }
+                }
+            }
+        }
+
+        results := ScrollView {
+            horizontal-stretch: 1;
+            VerticalLayout {
+                width: results.visible-width - 12px;
+                spacing: Theme.gap;
+                alignment: start;
+                StatusLine {
+                    busy: CompareState.busy;
+                    text: CompareState.status;
+                    error: CompareState.status-error;
+                }
+                Panel {
+                    title: "CDCH matrices";
+                    subtitle: "Δ = B − A. Red: B's cumulative fraction is higher; blue: lower; white: equal.";
+                    HorizontalLayout {
+                        spacing: Theme.gap;
+                        MatrixView {
+                            horizontal-stretch: 1;
+                            title: "CDCH A";
+                            source: CompareState.map-a;
+                            cols: CompareState.n-rays;
+                            has-data: CompareState.has-result;
+                            selected-col: CompareState.selected-ray;
+                            plot-height: 170px;
+                            hover(c, r) => { CompareState.probe-text = CompareState.probe(0, c, r); }
+                            leave => { CompareState.probe-text = ""; }
+                            select(c) => { CompareState.selected-ray = c; CompareState.ray-changed(c); }
+                        }
+                        MatrixView {
+                            horizontal-stretch: 1;
+                            title: "CDCH B";
+                            source: CompareState.map-b;
+                            cols: CompareState.n-rays;
+                            has-data: CompareState.has-result;
+                            selected-col: CompareState.selected-ray;
+                            plot-height: 170px;
+                            hover(c, r) => { CompareState.probe-text = CompareState.probe(1, c, r); }
+                            leave => { CompareState.probe-text = ""; }
+                            select(c) => { CompareState.selected-ray = c; CompareState.ray-changed(c); }
+                        }
+                    }
+                    HorizontalLayout {
+                        spacing: Theme.gap;
+                        MatrixView {
+                            horizontal-stretch: 1;
+                            title: "Δ = B − A";
+                            subtitle: CompareState.max-abs-label;
+                            source: CompareState.map-signed;
+                            cols: CompareState.n-rays;
+                            has-data: CompareState.has-result;
+                            selected-col: CompareState.selected-ray;
+                            plot-height: 170px;
+                            hover(c, r) => { CompareState.probe-text = CompareState.probe(2, c, r); }
+                            leave => { CompareState.probe-text = ""; }
+                            select(c) => { CompareState.selected-ray = c; CompareState.ray-changed(c); }
+                        }
+                        MatrixView {
+                            horizontal-stretch: 1;
+                            title: "|Δ|";
+                            subtitle: "brightness ∝ |Δ| / max |Δ|";
+                            source: CompareState.map-abs;
+                            cols: CompareState.n-rays;
+                            has-data: CompareState.has-result;
+                            selected-col: CompareState.selected-ray;
+                            plot-height: 170px;
+                            hover(c, r) => { CompareState.probe-text = CompareState.probe(3, c, r); }
+                            leave => { CompareState.probe-text = ""; }
+                            select(c) => { CompareState.selected-ray = c; CompareState.ray-changed(c); }
+                        }
+                    }
+                    HorizontalLayout {
+                        spacing: 12px;
+                        LegendItem { swatch: Theme.pos; text: "Δ > 0 (B above A)"; }
+                        LegendItem { swatch: Theme.neg; text: "Δ < 0 (B below A)"; }
+                        LegendItem { swatch: white; text: "Δ = 0"; }
+                    }
+                    Text {
+                        text: CompareState.probe-text != "" ? CompareState.probe-text : "Point at a matrix to read A, B and Δ; click to inspect a ray.";
+                        font-size: Theme.font-small;
+                        color: CompareState.probe-text != "" ? Theme.text : Theme.text3;
+                        font-family: "monospace";
+                        wrap: word-wrap;
+                    }
+                }
+                Panel {
+                    title: "Difference statistics";
+                    subtitle: "Computed over all finite matrix cells.";
+                    MetricGrid { metrics: CompareState.metrics; }
+                    HorizontalLayout {
+                        spacing: Theme.gap;
+                        Chart {
+                            horizontal-stretch: 1;
+                            title: "Mean |Δ| by ray angle";
+                            x-label: "ray angle (°)";
+                            x-min-label: "0°";
+                            x-mid-label: "180°";
+                            x-max-label: "360°";
+                            y-max-label: CompareState.by-angle-max;
+                            path1: CompareState.by-angle-path;
+                        }
+                        Chart {
+                            horizontal-stretch: 1;
+                            title: "Mean |Δ| by intensity";
+                            x-label: "intensity";
+                            x-min-label: "0";
+                            x-mid-label: "128";
+                            x-max-label: "255";
+                            y-max-label: CompareState.by-intensity-max;
+                            path1: CompareState.by-intensity-path;
+                        }
+                    }
+                    Chart {
+                        title: "Distribution of Δ over all cells (bars: share of cells, line: cumulative share)";
+                        x-label: "Δ = F_B − F_A";
+                        x-min-label: "−1";
+                        x-mid-label: "0";
+                        x-max-label: "1";
+                        y-max-label: CompareState.dist-y-max;
+                        path1: CompareState.dist-bars;
+                        bars1: true;
+                        color1: Theme.text3;
+                        legend1: "share of cells";
+                        path2: CompareState.dist-cdf-path;
+                        color2: Theme.accent;
+                        legend2: "cumulative (0–1, same axis scaled)";
+                    }
+                }
+                Panel {
+                    title: "Ray inspector";
+                    subtitle: "Cumulative histograms of A and B on one ray, and their difference.";
+                    HorizontalLayout {
+                        spacing: 10px;
+                        Text { text: CompareState.ray-title; font-size: Theme.font-body; color: Theme.text; min-width: 160px; vertical-alignment: center; }
+                        Slider {
+                            horizontal-stretch: 1;
+                            enabled: CompareState.has-result;
+                            minimum: 0;
+                            maximum: max(0, CompareState.n-rays - 1);
+                            value: CompareState.selected-ray;
+                            accessible-label: "Selected ray";
+                            changed(v) => {
+                                if (round(v) != CompareState.selected-ray) {
+                                    CompareState.selected-ray = round(v);
+                                    CompareState.ray-changed(round(v));
+                                }
+                            }
+                        }
+                    }
+                    HorizontalLayout {
+                        spacing: Theme.gap;
+                        Chart {
+                            horizontal-stretch: 1;
+                            title: "F_A(b) and F_B(b)";
+                            x-label: "intensity b";
+                            x-min-label: "0";
+                            x-mid-label: "128";
+                            x-max-label: "255";
+                            y-max-label: "1";
+                            path1: CompareState.ray-a-path;
+                            color1: Theme.series-a;
+                            legend1: "A";
+                            path2: CompareState.ray-b-path;
+                            color2: Theme.series-b;
+                            legend2: "B";
+                        }
+                        Chart {
+                            horizontal-stretch: 1;
+                            title: "Δ(b) = F_B(b) − F_A(b)";
+                            x-label: "intensity b";
+                            x-min-label: "0";
+                            x-mid-label: "128";
+                            x-max-label: "255";
+                            y-max-label: CompareState.ray-delta-max;
+                            y-min-label: "−" + CompareState.ray-delta-max;
+                            path3: CompareState.ray-delta-path;
+                            color3: Theme.pos;
+                            legend3: "Δ";
+                            zero-line-path: "M 0 500 L 1000 500";
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

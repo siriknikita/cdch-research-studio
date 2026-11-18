@@ -1,0 +1,252 @@
+import { Button, Palette } from "std-widgets.slint";
+import { Theme } from "theme.slint";
+import { AppState, SingleState, DiffState, CompareState, ImageCard, Metric } from "state.slint";
+import { SingleScreen } from "single.slint";
+import { DifferenceScreen } from "difference.slint";
+import { CompareScreen } from "compare.slint";
+import { SettingsScreen } from "settings.slint";
+
+export { Theme, AppState, SingleState, DiffState, CompareState, ImageCard, Metric }
+
+// One navigation entry. Large hit area, keyboard focusable, accessible as a tab.
+component NavItem inherits Rectangle {
+    in property <string> number;
+    in property <string> label;
+    in property <bool> active;
+    in property <bool> compact;
+    callback activate();
+    height: root.compact ? 56px : 48px;
+    border-radius: 8px;
+    background: root.active ? Theme.accent-bg : (touch.has-hover ? Theme.sunken : transparent);
+    accessible-role: tab;
+    accessible-label: root.label;
+    accessible-item-selected: root.active;
+    accessible-action-default => { root.activate(); }
+    forward-focus: focus;
+    focus := FocusScope {
+        key-pressed(event) => {
+            if (event.text == " " || event.text == Key.Return) {
+                root.activate();
+                return accept;
+            }
+            return reject;
+        }
+    }
+    touch := TouchArea {
+        clicked => {
+            root.activate();
+        }
+    }
+    if focus.has-focus : Rectangle {
+        border-width: 2px;
+        border-color: Theme.accent;
+        border-radius: 8px;
+    }
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 12px;
+        spacing: 10px;
+        alignment: root.compact ? center : start;
+        Text {
+            text: root.number;
+            font-family: "monospace";
+            font-size: root.compact ? 18px : 13px;
+            font-weight: 600;
+            color: root.active ? Theme.accent : Theme.text3;
+            vertical-alignment: center;
+        }
+        if !root.compact : Text {
+            text: root.label;
+            font-size: Theme.font-body;
+            font-weight: root.active ? 600 : 400;
+            color: root.active ? Theme.text : Theme.text2;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+    }
+}
+
+component Sidebar inherits Rectangle {
+    in property <bool> compact;
+    background: Theme.surface;
+    border-width: 1px;
+    border-color: Theme.line;
+    width: root.compact ? 76px : 240px;
+    VerticalLayout {
+        padding: 10px;
+        spacing: 6px;
+        if !root.compact : VerticalLayout {
+            padding-left: 6px;
+            padding-bottom: 10px;
+            padding-top: 4px;
+            spacing: 2px;
+            Text { text: "CDCH"; font-size: Theme.font-title; font-weight: 700; color: Theme.text; }
+            Text { text: "Research Studio"; font-size: Theme.font-small; color: Theme.text3; }
+        }
+        // Navigation sits in the vertical middle in presentation mode, away from the top edge.
+        if AppState.presentation : Rectangle { vertical-stretch: 1; }
+        NavItem {
+            number: "01";
+            label: "Single-image CDCH";
+            compact: root.compact;
+            active: AppState.screen == 0;
+            activate => { AppState.screen = 0; AppState.settings-changed(); }
+        }
+        NavItem {
+            number: "02";
+            label: "Image difference";
+            compact: root.compact;
+            active: AppState.screen == 1;
+            activate => { AppState.screen = 1; AppState.settings-changed(); }
+        }
+        NavItem {
+            number: "03";
+            label: "CDCH comparison";
+            compact: root.compact;
+            active: AppState.screen == 2;
+            activate => { AppState.screen = 2; AppState.settings-changed(); }
+        }
+        NavItem {
+            number: "04";
+            label: "Settings & about";
+            compact: root.compact;
+            active: AppState.screen == 3;
+            activate => { AppState.screen = 3; AppState.settings-changed(); }
+        }
+        Rectangle { vertical-stretch: 1; }
+        if AppState.presentation : Button {
+            text: root.compact ? "Exit" : "Exit presentation";
+            accessible-label: "Exit presentation mode";
+            clicked => {
+                AppState.presentation = false;
+                AppState.apply-scale();
+            }
+        }
+        Button {
+            text: root.compact ? (Theme.dark ? "☀" : "☾") : (Theme.dark ? "Light theme" : "Dark theme");
+            accessible-label: Theme.dark ? "Switch to light theme" : "Switch to dark theme";
+            clicked => {
+                Theme.dark = !Theme.dark;
+                AppState.settings-changed();
+            }
+        }
+        Button {
+            text: root.compact ? "»" : "« Collapse";
+            accessible-label: root.compact ? "Expand navigation" : "Collapse navigation";
+            clicked => {
+                AppState.sidebar-collapsed = !AppState.sidebar-collapsed;
+                AppState.settings-changed();
+            }
+        }
+    }
+}
+
+export component AppWindow inherits Window {
+    title: "CDCH Research Studio";
+    preferred-width: 1360px;
+    preferred-height: 860px;
+    min-width: 860px;
+    min-height: 580px;
+    background: Theme.bg;
+    default-font-size: Theme.font-body;
+    forward-focus: keys;
+
+    // The sidebar is compact when collapsed, in presentation mode, or in narrow windows.
+    // `narrow` is updated after layout (a changed-callback), not bound to the width,
+    // so the sidebar width cannot feed back into the window width.
+    property <bool> narrow: false;
+    property <bool> compact-nav: AppState.sidebar-collapsed || AppState.presentation || root.narrow;
+    changed width => {
+        root.narrow = self.width < 1000px;
+    }
+
+    // Keep the std-widgets palette in step with the theme.
+    property <bool> dark-mirror: Theme.dark;
+    init => {
+        Palette.color-scheme = Theme.dark ? ColorScheme.dark : ColorScheme.light;
+    }
+    changed dark-mirror => {
+        Palette.color-scheme = self.dark-mirror ? ColorScheme.dark : ColorScheme.light;
+    }
+
+    keys := FocusScope {
+        key-pressed(event) => {
+            if (event.modifiers.control && !event.modifiers.shift) {
+                if (event.text == "1") { AppState.screen = 0; AppState.settings-changed(); return accept; }
+                if (event.text == "2") { AppState.screen = 1; AppState.settings-changed(); return accept; }
+                if (event.text == "3") { AppState.screen = 2; AppState.settings-changed(); return accept; }
+                if (event.text == ",") { AppState.screen = 3; AppState.settings-changed(); return accept; }
+                if (event.text == "o") { AppState.open-for-current-screen(); return accept; }
+                if (event.text == "e") { AppState.export-current-screen(); return accept; }
+                if (event.text == Key.Return) { AppState.run-current-screen(); return accept; }
+                if (event.text == "b") { AppState.sidebar-collapsed = !AppState.sidebar-collapsed; AppState.settings-changed(); return accept; }
+                if (event.text == "t") { Theme.dark = !Theme.dark; AppState.settings-changed(); return accept; }
+                if (event.text == "=" || event.text == "+") { AppState.ui-scale = min(2.0, round((AppState.ui-scale + 0.1) * 10) / 10); AppState.apply-scale(); return accept; }
+                if (event.text == "-") { AppState.ui-scale = max(0.8, round((AppState.ui-scale - 0.1) * 10) / 10); AppState.apply-scale(); return accept; }
+                if (event.text == "0") { AppState.ui-scale = 1.0; AppState.apply-scale(); return accept; }
+            }
+            if (event.modifiers.control && event.modifiers.shift) {
+                if (event.text == "o" || event.text == "O") {
+                    if (AppState.screen == 1) { DiffState.open-b(); }
+                    if (AppState.screen == 2) { CompareState.open-b(); }
+                    return accept;
+                }
+                if (event.text == "p" || event.text == "P") { AppState.presentation = !AppState.presentation; AppState.apply-scale(); return accept; }
+            }
+            if (event.text == Key.F5) { AppState.run-current-screen(); return accept; }
+            if (event.text == Key.Escape && AppState.presentation) { AppState.presentation = false; AppState.apply-scale(); return accept; }
+            return reject;
+        }
+
+        HorizontalLayout {
+            if !AppState.nav-right : Sidebar { compact: root.compact-nav; }
+            VerticalLayout {
+                horizontal-stretch: 1;
+                if AppState.notice != "" : Rectangle {
+                    background: AppState.notice-error ? Theme.error-bg : Theme.accent-bg;
+                    HorizontalLayout {
+                        padding: 10px;
+                        spacing: 10px;
+                        Text {
+                            text: AppState.notice;
+                            color: AppState.notice-error ? Theme.error : Theme.text;
+                            font-size: Theme.font-body;
+                            wrap: word-wrap;
+                            vertical-alignment: center;
+                            horizontal-stretch: 1;
+                        }
+                        Button {
+                            text: "Dismiss";
+                            accessible-label: "Dismiss message";
+                            clicked => { AppState.dismiss-notice(); }
+                        }
+                    }
+                }
+                Rectangle {
+                    vertical-stretch: 1;
+                    SingleScreen {
+                        visible: AppState.screen == 0;
+                        width: parent.width;
+                        height: parent.height;
+                    }
+                    DifferenceScreen {
+                        visible: AppState.screen == 1;
+                        width: parent.width;
+                        height: parent.height;
+                    }
+                    CompareScreen {
+                        visible: AppState.screen == 2;
+                        width: parent.width;
+                        height: parent.height;
+                    }
+                    SettingsScreen {
+                        visible: AppState.screen == 3;
+                        width: parent.width;
+                        height: parent.height;
+                    }
+                }
+            }
+            if AppState.nav-right : Sidebar { compact: root.compact-nav; }
+        }
+    }
+}
