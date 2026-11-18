@@ -1,0 +1,27 @@
+{
+  "workbench": {
+    "mae": 0.03725262095703227,
+    "rmse": 0.06654988789647898,
+    "maxAbs": 0.3439490497112274,
+    "nonzeroFraction": 0.6540798611111112,
+    "positiveFraction": 0.3318142361111111,
+    "negativeFraction": 0.322265625
+  },
+  "studio": {
+    "mae": 0.037252621013026045,
+    "rmse": 0.06654988778448188,
+    "maxAbs": 0.3439490445859873,
+    "nonzeroFraction": 0.6540798611111112,
+    "positiveFraction": 0.3318142361111111,
+    "negativeFraction": 0.322265625
+  },
+  "studioCenter": [
+    128,
+    128
+  ],
+  "matrixCellsCompared": 36864,
+  "maxAbsMatrixDifference": 2.9637668652604532e-8,
+  "maxAbsByAngleDifference": 5.551607291931493e-9,
+  "maxRelativeMetricDifference": 1.4901161093105195e-8
+}
+CROSSCHECK_OK

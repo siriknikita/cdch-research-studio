@@ -279,10 +279,19 @@ pub fn apply_scale(inner: &Rc<Inner>) {
     let factor = app.get_ui_scale() * if app.get_presentation() { 1.25 } else { 1.0 };
     let target = base * factor;
     if (ui.window().scale_factor() - target).abs() > 1e-4 {
-        ui.window()
-            .dispatch_event(slint::platform::WindowEvent::ScaleFactorChanged {
-                scale_factor: target,
-            });
+        let window = ui.window();
+        let physical = window.size();
+        window.dispatch_event(slint::platform::WindowEvent::ScaleFactorChanged {
+            scale_factor: target,
+        });
+        // A scale change alone keeps the old logical size; re-layout for the size the
+        // window now has in logical pixels, or content would be drawn larger than it fits.
+        window.dispatch_event(slint::platform::WindowEvent::Resized {
+            size: slint::LogicalSize::new(
+                physical.width as f32 / target,
+                physical.height as f32 / target,
+            ),
+        });
     }
     save_settings(inner);
 }

@@ -173,12 +173,16 @@ export component DifferenceScreen inherits Rectangle {
                     title: "Signed difference A − B";
                     subtitle: "This compares pixels, not CDCH histograms (see the CDCH comparison screen).";
                     HorizontalLayout {
-                        spacing: 8px;
+                        spacing: 12px;
                         LegendItem { swatch: Theme.pos; text: "A brighter (D > t)"; }
                         LegendItem { swatch: Theme.neg; text: "B brighter (D < −t)"; }
                         LegendItem { swatch: white; text: "unchanged (|D| ≤ t)"; }
                         Rectangle { horizontal-stretch: 1; }
-                        Text { text: "Zoom"; font-size: Theme.font-small; color: Theme.text2; vertical-alignment: center; }
+                    }
+                    HorizontalLayout {
+                        spacing: 8px;
+                        alignment: start;
+                        Text { text: "Zoom (all three views)"; font-size: Theme.font-small; color: Theme.text2; vertical-alignment: center; }
                         Button { text: "Fit"; checkable: true; checked: DiffState.zoom == 0; clicked => { DiffState.zoom = 0; } }
                         Button { text: "1:1"; checkable: true; checked: DiffState.zoom == 1; clicked => { DiffState.zoom = 1; } }
                         Button { text: "2×"; checkable: true; checked: DiffState.zoom == 2; clicked => { DiffState.zoom = 2; } }
