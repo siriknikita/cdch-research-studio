@@ -22,7 +22,7 @@ with a faster, verifiable tool that keeps the same three research screens.
   with nothing at the top edge, a collapsible navigation that can move to the right
   side, and keyboard shortcuts.
 
-All CDCH values come from [Ferris](../ferris), the validated Rust implementation that
+All CDCH values come from [Ferris](https://github.com/siriknikita/ferris-cdch), the validated Rust implementation that
 reproduces the original JavaScript bit for bit. The Studio does not contain a CDCH
 implementation of its own. Images never leave the computer, and the application makes no
 network connections.
@@ -30,9 +30,7 @@ network connections.
 ## Run it
 
 ```bash
-# One-time: until the Ferris tag is published, resolve Ferris from a local clone.
-scripts/use-local-ferris.sh ../ferris
-cargo run --release -p cdch-research-studio            # opens the window
+cargo run --release -p cdch-research-studio            # opens the window (fetches Ferris from GitHub once)
 cargo run --release -p cdch-research-studio -- a.png b.png   # with images preloaded
 ```
 

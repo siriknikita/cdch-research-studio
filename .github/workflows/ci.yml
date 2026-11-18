@@ -1,9 +1,8 @@
-# Continuous integration for CDCH Research Studio. Configured but not yet run on GitHub
-# (see docs/TESTING.md, "CI status"). Third-party actions are pinned to commit SHAs.
+# Continuous integration for CDCH Research Studio. Third-party actions are pinned to
+# commit SHAs; permissions are read-only except in the approval-gated release job.
 #
-# Ferris is a Git dependency on a private repository. CI needs (1) the Ferris tag named
-# in Cargo.toml to exist on that remote and (2) a read-only token in the repository
-# secret FERRIS_READ_TOKEN. Secrets are never available to pull requests from forks.
+# Ferris is a Git dependency on the public repository github.com/siriknikita/ferris-cdch,
+# fetched at the tag and commit recorded in Cargo.lock; no credentials are needed.
 name: CI
 
 on:
@@ -31,13 +30,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Access to the Ferris repository
-        env:
-          FERRIS_READ_TOKEN: ${{ secrets.FERRIS_READ_TOKEN }}
-        run: |
-          if [ -n "$FERRIS_READ_TOKEN" ]; then
-            git config --global url."https://x-access-token:${FERRIS_READ_TOKEN}@github.com/".insteadOf "https://github.com/"
-          fi
       - name: System libraries (Slint, file dialogs)
         run: sudo apt-get update && sudo apt-get install -y libfontconfig1-dev libxkbcommon-dev libgtk-3-dev
       - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
@@ -60,14 +52,6 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Access to the Ferris repository
-        shell: bash
-        env:
-          FERRIS_READ_TOKEN: ${{ secrets.FERRIS_READ_TOKEN }}
-        run: |
-          if [ -n "$FERRIS_READ_TOKEN" ]; then
-            git config --global url."https://x-access-token:${FERRIS_READ_TOKEN}@github.com/".insteadOf "https://github.com/"
-          fi
       - name: System libraries (Linux)
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y libfontconfig1-dev libxkbcommon-dev libgtk-3-dev xvfb libgl1-mesa-dri
@@ -109,14 +93,6 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Access to the Ferris repository
-        shell: bash
-        env:
-          FERRIS_READ_TOKEN: ${{ secrets.FERRIS_READ_TOKEN }}
-        run: |
-          if [ -n "$FERRIS_READ_TOKEN" ]; then
-            git config --global url."https://x-access-token:${FERRIS_READ_TOKEN}@github.com/".insteadOf "https://github.com/"
-          fi
       - name: System libraries (Linux)
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y libfontconfig1-dev libxkbcommon-dev libgtk-3-dev

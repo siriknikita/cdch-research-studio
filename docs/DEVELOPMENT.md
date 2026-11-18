@@ -12,18 +12,20 @@
 `Cargo.toml` declares Ferris as an external Git dependency pinned to a release tag:
 
 ```toml
-ferris-cdch = { git = "https://github.com/siriknikita/project-ferris-rust-cdch.git", tag = "v0.2.0" }
+ferris-cdch = { git = "https://github.com/siriknikita/ferris-cdch.git", tag = "v0.2.0" }
 ```
 
 `Cargo.lock` (committed) pins the exact commit. There is no path dependency, and no Ferris
 source is copied into this repository.
 
-**While the tag is not on the remote** (current state; the remote is private and the tag
-exists only in a local clone), resolve it locally:
+Ferris is public, so a normal `cargo build` fetches the pinned commit from GitHub.
+
+**Working against a Ferris tag that exists only locally** (for example, while preparing
+the next Ferris release), resolve it from a local clone:
 
 ```bash
 scripts/use-local-ferris.sh /path/to/ferris    # writes .cargo/config.toml (git-ignored)
-cargo build                                     # Cargo reads tag v0.2.0 from the local repo
+cargo build                                     # Cargo reads the tag from the local repo
 ```
 
 The generated file is a Cargo [source replacement](https://doc.rust-lang.org/cargo/reference/source-replacement.html):
@@ -31,9 +33,7 @@ the declared URL, tag and commit stay the same; only where Cargo fetches them ch
 verifies the commit against `Cargo.lock`.
 
 **After the tag is pushed:** `scripts/use-local-ferris.sh --remove`. Nothing else
-changes. For a private remote, Cargo needs credentials: set
-`CARGO_NET_GIT_FETCH_WITH_CLI=true` and use Git's credential helper (or the token setup in
-CI).
+changes. (This is how v0.2.0 was developed before Ferris was published.)
 
 **Upgrading Ferris:** change the tag in `Cargo.toml`, then `cargo update -p ferris-cdch`
 (published tag) or `scripts/update-ferris-lock.sh /path/to/ferris` (local-only tag).

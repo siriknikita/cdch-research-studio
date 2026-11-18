@@ -15,7 +15,7 @@ publish = false
 # immutable release tag; Cargo.lock records the exact commit. While the tag is not yet
 # on the remote, scripts/use-local-ferris.sh redirects this URL to a local Ferris Git
 # repository with Cargo source replacement (docs/DEVELOPMENT.md, ADR 0004).
-ferris-cdch = { git = "https://github.com/siriknikita/project-ferris-rust-cdch.git", tag = "v0.2.0" }
+ferris-cdch = { git = "https://github.com/siriknikita/ferris-cdch.git", tag = "v0.2.0" }
 
 image-diff = { path = "crates/image-diff" }
 studio-core = { path = "crates/studio-core" }

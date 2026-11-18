@@ -15,9 +15,8 @@ Windows.
 | Linux x86_64 | no (cross-check needs a target sysroot for fontconfig) | no | no | deb / AppImage config only | **unverified** |
 
 CI (`.github/workflows/ci.yml`) is configured to test, build, smoke-test (Linux also under
-Xvfb with screenshots) and package on GitHub-hosted Ubuntu, macOS and Windows runners. It
-has **not run**: the repository has no remote yet, and CI also needs the Ferris tag on the
-Ferris remote plus a read token (`FERRIS_READ_TOKEN`).
+Xvfb with screenshots) and package on GitHub-hosted Ubuntu, macOS and Windows runners.
+Results of its runs are recorded in docs/IMPLEMENTATION_REPORT.md §19.
 
 A build for one operating system does not run on another; each platform needs its own
 binary.

@@ -86,7 +86,7 @@ the new paths; centroid oracle; independent consumer; documentation; CI; licence
 
 ## 5. Dependency architecture
 
-`Cargo.toml`: `ferris-cdch = { git = "https://github.com/siriknikita/project-ferris-rust-cdch.git", tag = "v0.2.0" }`.
+`Cargo.toml`: `ferris-cdch = { git = "https://github.com/siriknikita/ferris-cdch.git", tag = "v0.2.0" }`.
 `Cargo.lock` (committed): `git+…?tag=v0.2.0#bc2549736b717d2e64d840fc20a16680efbf861b`.
 The tag exists only in the local Ferris repository, because pushing was not authorized.
 `scripts/use-local-ferris.sh` therefore writes a git-ignored Cargo source replacement that
@@ -205,7 +205,7 @@ cargo run --release -p cdch-research-studio  # or: … -- imageA.png imageB.png
 
 ```toml
 [dependencies]
-ferris-cdch = { git = "https://github.com/siriknikita/project-ferris-rust-cdch.git", tag = "v0.2.0" }
+ferris-cdch = { git = "https://github.com/siriknikita/ferris-cdch.git", tag = "v0.2.0" }
 ```
 
 ```rust

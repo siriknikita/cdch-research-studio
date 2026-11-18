@@ -1,9 +1,11 @@
 # ADR 0004: Ferris as a pinned Git dependency, with local source replacement until publication
 
-**Status:** accepted (2026-11-18)
+**Status:** accepted (2026-11-18). Update the same day: Ferris was published as the public
+repository `github.com/siriknikita/ferris-cdch` with tag `v0.2.0`; the local override is
+no longer needed and remains only for unreleased Ferris tags.
 
-**Context.** Ferris is not on crates.io and its remote is private. Publishing the new tag
-requires the owner's authorization.
+**Context.** Ferris is not on crates.io, and at decision time its remote was private and
+publishing the new tag required the owner's authorization.
 
 **Problem.** The Studio must declare a real, reproducible dependency on Ferris that works
 from a clean checkout, without hidden relative paths, before and after the tag is published.
