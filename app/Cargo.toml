@@ -1,0 +1,33 @@
+[package]
+name = "cdch-research-studio"
+description = "CDCH Research Studio: native, offline desktop application for CDCH research"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+build = "build.rs"
+default-run = "cdch-research-studio"
+
+[[bin]]
+name = "cdch-research-studio"
+path = "src/main.rs"
+
+[dependencies]
+studio-core.workspace = true
+image-diff.workspace = true
+ferris-cdch.workspace = true
+window-awareness.workspace = true
+slint.workspace = true
+rfd.workspace = true
+image.workspace = true
+
+[dev-dependencies]
+i-slint-backend-testing.workspace = true
+
+[build-dependencies]
+slint-build.workspace = true
+
+[package.metadata.packager]
+product-name = "CDCH Research Studio"
+identifier = "org.cdch.research-studio"

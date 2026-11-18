@@ -1,0 +1,12 @@
+[package]
+name = "image-diff"
+description = "Signed pixel-difference analysis for CDCH Research Studio (independent of CDCH)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+# Deliberately dependency-free and independent of Ferris: image differences are a
+# separate analysis from the CDCH algorithm (ADR 0007).
+[dependencies]

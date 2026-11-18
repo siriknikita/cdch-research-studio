@@ -1,0 +1,6 @@
+# Slint 1.19 requires Rust >= 1.95. The toolchain is pinned for reproducible builds;
+# rustup installs it automatically on first use.
+[toolchain]
+channel = "1.100.0"
+components = ["rustfmt", "clippy"]
+profile = "minimal"

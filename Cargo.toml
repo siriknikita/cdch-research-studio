@@ -1,0 +1,42 @@
+[workspace]
+resolver = "2"
+members = ["app", "crates/image-diff", "crates/studio-core", "crates/window-awareness"]
+default-members = ["app", "crates/image-diff", "crates/studio-core", "crates/window-awareness"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.95"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[workspace.dependencies]
+# Ferris, the canonical CDCH library, is an external Git dependency pinned to an
+# immutable release tag; Cargo.lock records the exact commit. While the tag is not yet
+# on the remote, scripts/use-local-ferris.sh redirects this URL to a local Ferris Git
+# repository with Cargo source replacement (docs/DEVELOPMENT.md, ADR 0004).
+ferris-cdch = { git = "https://github.com/siriknikita/project-ferris-rust-cdch.git", tag = "v0.2.0" }
+
+image-diff = { path = "crates/image-diff" }
+studio-core = { path = "crates/studio-core" }
+window-awareness = { path = "crates/window-awareness" }
+
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp", "bmp", "tiff", "gif"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["float_roundtrip"] }
+sha2 = "0.10"
+slint = "1.19"
+slint-build = "1.19"
+i-slint-backend-testing = "=1.19.0"
+rfd = "0.15"
+dirs = "6"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+strip = "debuginfo"
+
+# Image decoding is slow in debug builds; optimize dependencies even in dev.
+[profile.dev.package."*"]
+opt-level = 2
