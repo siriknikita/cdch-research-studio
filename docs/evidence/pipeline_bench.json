@@ -1,0 +1,65 @@
+{
+  "host": {
+    "arch": "aarch64",
+    "ferris": "0.2.0",
+    "os": "macos",
+    "repeats": 15,
+    "threads_used": 1
+  },
+  "results": [
+    {
+      "ms": {
+        "cdch_comparison_metrics": 0.390708,
+        "cdch_ferris_cold_plan": 1.601583,
+        "cdch_ferris_warm_plan": 0.182917,
+        "cdch_map_render": 0.1065,
+        "complete_single_image": 0.789667,
+        "decode_png": 0.7550830000000001,
+        "export_single_bundle": 9.479167,
+        "pixel_difference": 0.309542,
+        "prepare_rgb": 0.060709
+      },
+      "samples": 51867,
+      "size": [
+        256,
+        256
+      ]
+    },
+    {
+      "ms": {
+        "cdch_comparison_metrics": 0.31679199999999996,
+        "cdch_ferris_cold_plan": 4.9309590000000005,
+        "cdch_ferris_warm_plan": 0.409291,
+        "cdch_map_render": 0.075,
+        "complete_single_image": 5.715,
+        "decode_png": 4.6667499999999995,
+        "export_single_bundle": 9.743165999999999,
+        "pixel_difference": 4.3704160000000005,
+        "prepare_rgb": 0.5419170000000001
+      },
+      "samples": 207027,
+      "size": [
+        1024,
+        1024
+      ]
+    },
+    {
+      "ms": {
+        "cdch_comparison_metrics": 0.319666,
+        "cdch_ferris_cold_plan": 19.951666,
+        "cdch_ferris_warm_plan": 1.608459,
+        "cdch_map_render": 0.075208,
+        "complete_single_image": 43.307041,
+        "decode_png": 35.267208000000004,
+        "export_single_bundle": 9.791125,
+        "pixel_difference": 49.294917,
+        "prepare_rgb": 6.132375
+      },
+      "samples": 695576,
+      "size": [
+        4000,
+        3000
+      ]
+    }
+  ]
+}
