@@ -4,6 +4,7 @@
 
 use std::path::PathBuf;
 use std::rc::Rc;
+use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
 use std::sync::Arc;
 
 use ferris_cdch::{CdchResult, OwnedRgbImage};
@@ -25,14 +26,14 @@ pub struct WbData {
     pub s_canvas: Option<Arc<OwnedRgbImage>>,
     pub s_result: Option<Arc<CdchResult>>,
     pub s_hist: Option<Arc<Vec<u8>>>,
-    pub s_gen: u64,
+    pub s_gen: Arc<AtomicU64>,
     pub d_a: Option<Arc<LoadedImage>>,
     pub d_b: Option<Arc<LoadedImage>>,
-    pub d_gen: u64,
+    pub d_gen: Arc<AtomicU64>,
     pub c_a: Option<Arc<LoadedImage>>,
     pub c_b: Option<Arc<LoadedImage>>,
     pub c_result: Option<Arc<PairResult>>,
-    pub c_gen: u64,
+    pub c_gen: Arc<AtomicU64>,
 }
 
 // ---------------------------------------------------------------------------------
@@ -85,6 +86,11 @@ fn alert(inner: &Inner, text: &str) {
     }
 }
 
+/// Start a new computation generation; results of older ones are discarded.
+fn next_gen(cell: &AtomicU64) -> u64 {
+    cell.fetch_add(1, Relaxed) + 1
+}
+
 /// Write an export, or show the page's alert if encoding or writing fails.
 fn save_bytes(inner: &Inner, path: &std::path::Path, bytes: std::io::Result<Vec<u8>>) {
     if let Err(e) = bytes.and_then(|b| std::fs::write(path, b)) {
@@ -118,7 +124,6 @@ pub fn read_settings(ui: &crate::AppWindow, s: &mut studio_core::settings::Setti
 pub fn wire(ui: &crate::AppWindow) {
     let g = ui.global::<WbState>();
     g.on_s_open(|| with_inner(s_open));
-    g.on_s_generate(|| with_inner(s_generate));
     g.on_s_center(|| with_inner(s_center));
     g.on_s_intensity_center(|| with_inner(s_intensity_center));
     g.on_s_save_png(|| with_inner(s_save_png));
@@ -130,7 +135,6 @@ pub fn wire(ui: &crate::AppWindow) {
 
     g.on_d_open_a(|| with_inner(|i| d_open(i, true)));
     g.on_d_open_b(|| with_inner(|i| d_open(i, false)));
-    g.on_d_recompute(|| with_inner(d_compute));
     g.on_d_tol_slider(|v| with_inner(|i| d_tol_slider(i, v)));
     g.on_d_tol_edited(|| with_inner(d_tol_edited));
     g.on_d_bin_slider(|v| {
@@ -149,7 +153,6 @@ pub fn wire(ui: &crate::AppWindow) {
     g.on_c_open_a(|| with_inner(|i| c_open(i, true)));
     g.on_c_open_b(|| with_inner(|i| c_open(i, false)));
     g.on_c_reuse(|| with_inner(c_reuse));
-    g.on_c_run(|| with_inner(c_run));
     g.on_c_step_edited(|| with_inner(c_step_edited));
     g.on_c_step_slid(|v| {
         with_inner(|i| {
@@ -158,8 +161,11 @@ pub fn wire(ui: &crate::AppWindow) {
                 g.set_c_step_slider(v.round());
                 g.set_c_step(js_number(v.round() as f64).into());
             }
+            c_auto(i);
         })
     });
+    g.on_c_center_selected(|| with_inner(c_auto));
+    g.on_c_shown(|| with_inner(c_shown));
     g.on_c_save_json(|| with_inner(c_save_json));
     g.on_c_save_csv(|| with_inner(c_save_csv));
     g.on_c_save_png(|| with_inner(c_save_png));
@@ -189,11 +195,7 @@ fn s_open(inner: &Rc<Inner>) {
 
 /// Load an image into screen 01 (also used for command-line paths).
 pub fn s_load(inner: &Rc<Inner>, path: PathBuf) {
-    let gen = {
-        let mut st = inner.state.borrow_mut();
-        st.wb.s_gen += 1;
-        st.wb.s_gen
-    };
+    let gen = next_gen(&inner.state.borrow().wb.s_gen);
     inner.exec.run(
         move || {
             let img = load_image(&path)?;
@@ -202,7 +204,7 @@ pub fn s_load(inner: &Rc<Inner>, path: PathBuf) {
             Ok::<_, studio_core::loading::LoadError>((Arc::new(img), Arc::new(canvas), buf))
         },
         move |inner, res| {
-            if inner.state.borrow().wb.s_gen != gen {
+            if inner.state.borrow().wb.s_gen.load(Relaxed) != gen {
                 return;
             }
             let Some(ui) = inner.ui() else { return };
@@ -227,6 +229,7 @@ pub fn s_load(inner: &Rc<Inner>, path: PathBuf) {
                     }
                     // drawMarker(parseInt(x), parseInt(y))
                     s_update_marker(inner);
+                    s_generate(inner);
                 }
                 Err(e) => alert(inner, &format!("Не вдалося відкрити зображення. {e}")),
             }
@@ -264,6 +267,7 @@ fn s_coord_edited(inner: &Rc<Inner>, which: i32) {
         }
     }
     s_update_marker(inner);
+    s_generate(inner);
 }
 
 fn s_step_edited(inner: &Rc<Inner>) {
@@ -276,6 +280,7 @@ fn s_step_edited(inner: &Rc<Inner>) {
             g.set_s_step(s);
         }
     }
+    s_generate(inner);
 }
 
 fn s_slider(inner: &Rc<Inner>, which: i32, v: f32) {
@@ -288,6 +293,7 @@ fn s_slider(inner: &Rc<Inner>, which: i32, v: f32) {
         _ => g.set_s_step(s),
     }
     s_update_marker(inner);
+    s_generate(inner);
 }
 
 fn s_pick(inner: &Rc<Inner>, x: f64, y: f64) {
@@ -298,6 +304,7 @@ fn s_pick(inner: &Rc<Inner>, x: f64, y: f64) {
     g.set_s_x(js_number(cx).into());
     g.set_s_y(js_number(cy).into());
     s_update_marker(inner);
+    s_generate(inner);
 }
 
 fn s_step(inner: &Inner) -> Option<u32> {
@@ -307,16 +314,17 @@ fn s_step(inner: &Inner) -> Option<u32> {
         .map(|s| s as u32)
 }
 
+/// Regenerate after any change of centre or step (the simplified mode has no
+/// "Згенерувати CDCH" button). Incomplete input is ignored until it becomes valid.
 fn s_generate(inner: &Rc<Inner>) {
     let Some(ui) = inner.ui() else { return };
     let g = ui.global::<WbState>();
-    match (
+    if let (Some(x), Some(y), Some(step)) = (
         js_parse_int(&g.get_s_x()),
         js_parse_int(&g.get_s_y()),
         s_step(inner),
     ) {
-        (Some(x), Some(y), Some(step)) => s_compute(inner, x as f64, y as f64, step),
-        _ => alert(inner, STEP_ALERT),
+        s_compute(inner, x as f64, y as f64, step);
     }
 }
 
@@ -384,30 +392,31 @@ fn s_compute(inner: &Rc<Inner>, x: f64, y: f64, step: u32) {
         return;
     };
     let analyzer = inner.analyzer.clone();
-    let gen = {
-        let mut st = inner.state.borrow_mut();
-        st.wb.s_gen += 1;
-        st.wb.s_gen
-    };
+    let latest = inner.state.borrow().wb.s_gen.clone();
+    let gen = next_gen(&latest);
     if let Some(ui) = inner.ui() {
         ui.global::<WbState>().set_s_busy(true);
     }
     inner.exec.run(
         move || {
+            if latest.load(Relaxed) != gen {
+                return Ok(None); // superseded while queued (e.g. a slider drag)
+            }
             let r = wb::single_cdch(&analyzer, &canvas, x, y, step)?;
             let px = wb::histogram_canvas(&r);
             let buf = raster(&px, wb::HIST_W, wb::HIST_H);
-            Ok::<_, ferris_cdch::FerrisError>((Arc::new(r), Arc::new(px), buf))
+            Ok::<_, ferris_cdch::FerrisError>(Some((Arc::new(r), Arc::new(px), buf)))
         },
         move |inner, res| {
-            if inner.state.borrow().wb.s_gen != gen {
+            if inner.state.borrow().wb.s_gen.load(Relaxed) != gen {
                 return;
             }
             let Some(ui) = inner.ui() else { return };
             let g = ui.global::<WbState>();
             g.set_s_busy(false);
             match res {
-                Ok((r, px, buf)) => {
+                Ok(None) => {}
+                Ok(Some((r, px, buf))) => {
                     g.set_s_hist(to_image(buf));
                     g.set_s_has_result(true);
                     g.set_s_status("CDCH згенеровано".into());
@@ -552,19 +561,20 @@ fn d_compute(inner: &Rc<Inner>) {
         scale_b_to_a: g.get_d_swap(),
         step: d_step(&g.get_d_bin_text()),
     };
-    let gen = {
-        let mut st = inner.state.borrow_mut();
-        st.wb.d_gen += 1;
-        st.wb.d_gen
-    };
+    let latest = inner.state.borrow().wb.d_gen.clone();
+    let gen = next_gen(&latest);
     inner.exec.run(
         move || {
+            if latest.load(Relaxed) != gen {
+                return None;
+            }
             let r = wb::pixel_difference(&a, &b, &params);
             let buf = display_buffer_rgb(&r.result_rgb, r.width, r.height);
-            (Arc::new(r), buf)
+            Some((Arc::new(r), buf))
         },
-        move |inner, (r, buf)| {
-            if inner.state.borrow().wb.d_gen != gen {
+        move |inner, res| {
+            let Some((r, buf)) = res else { return };
+            if inner.state.borrow().wb.d_gen.load(Relaxed) != gen {
                 return;
             }
             let Some(ui) = inner.ui() else { return };
@@ -816,6 +826,7 @@ pub fn c_load(inner: &Rc<Inner>, is_a: bool, path: PathBuf) {
                     // The status line shows "A: … · B: …" in a hidden element; the
                     // visible status becomes empty.
                     c_status(inner, "");
+                    c_auto(inner);
                 }
                 Err(e) => c_status(inner, &format!("Помилка: {e}")),
             }
@@ -859,6 +870,7 @@ fn c_reuse(inner: &Rc<Inner>) {
     c_set_slot(inner, &g, false, b, g.get_d_b_preview());
     c_invalidate(inner);
     c_status(inner, "");
+    c_auto(inner);
 }
 
 fn c_step_edited(inner: &Rc<Inner>) {
@@ -871,6 +883,51 @@ fn c_step_edited(inner: &Rc<Inner>) {
             g.set_c_step(s);
         }
         g.set_c_step_slider(c.clamp(1.0, 30.0) as f32);
+    }
+    c_auto(inner);
+}
+
+/// Recompute after any change (the simplified mode has no "Обчислити" button), once
+/// both images are chosen.
+fn c_auto(inner: &Rc<Inner>) {
+    let ready = {
+        let st = inner.state.borrow();
+        st.wb.c_a.is_some() && st.wb.c_b.is_some()
+    };
+    if ready {
+        c_run(inner);
+    }
+}
+
+/// Screen 03 became visible: with "same relative centre as screen 01", follow a
+/// centre that was moved on screen 01 in the meantime.
+fn c_shown(inner: &Rc<Inner>) {
+    let Some(ui) = inner.ui() else { return };
+    let g = ui.global::<WbState>();
+    if g.get_c_center() != CENTER_SAME_AS_SCREEN_01 {
+        return;
+    }
+    let used = inner.state.borrow().wb.c_result.as_ref().map(|r| r.center);
+    if used != Some(c_center_point(&g)) {
+        c_auto(inner);
+    }
+}
+
+/// Index of "Такий самий відносний центр, як на екрані 01" in the centre select.
+const CENTER_SAME_AS_SCREEN_01: i32 = 1;
+
+fn c_center_point(g: &WbState) -> (f64, f64) {
+    if g.get_c_center() == CENTER_SAME_AS_SCREEN_01 {
+        let x = js_number_of(&g.get_s_x()).unwrap_or(f64::NAN);
+        let y = js_number_of(&g.get_s_y()).unwrap_or(f64::NAN);
+        wb::source_center(
+            x,
+            y,
+            g.get_s_cw().max(0) as usize,
+            g.get_s_ch().max(0) as usize,
+        )
+    } else {
+        (128.0, 128.0)
     }
 }
 
@@ -891,27 +948,16 @@ fn c_run(inner: &Rc<Inner>) {
         c_status(inner, "Крок кута має бути цілим числом від 1 до 360.");
         return;
     };
-    let center = if g.get_c_center() == 1 {
-        let x = js_number_of(&g.get_s_x()).unwrap_or(f64::NAN);
-        let y = js_number_of(&g.get_s_y()).unwrap_or(f64::NAN);
-        wb::source_center(
-            x,
-            y,
-            g.get_s_cw().max(0) as usize,
-            g.get_s_ch().max(0) as usize,
-        )
-    } else {
-        (128.0, 128.0)
-    };
+    let center = c_center_point(&g);
     let analyzer = inner.analyzer.clone();
-    let gen = {
-        let mut st = inner.state.borrow_mut();
-        st.wb.c_gen += 1;
-        st.wb.c_gen
-    };
+    let latest = inner.state.borrow().wb.c_gen.clone();
+    let gen = next_gen(&latest);
     g.set_c_running(true);
     inner.exec.run(
         move || {
+            if latest.load(Relaxed) != gen {
+                return Ok(None);
+            }
             let r = wb::cdch_pair(&analyzer, &a, &b, step as u32, center)?;
             let maps = [
                 raster(
@@ -935,17 +981,18 @@ fn c_run(inner: &Rc<Inner>) {
                     256,
                 ),
             ];
-            Ok::<_, ferris_cdch::FerrisError>((Arc::new(r), maps))
+            Ok::<_, ferris_cdch::FerrisError>(Some((Arc::new(r), maps)))
         },
         move |inner, res| {
-            if inner.state.borrow().wb.c_gen != gen {
+            if inner.state.borrow().wb.c_gen.load(Relaxed) != gen {
                 return;
             }
             let Some(ui) = inner.ui() else { return };
             let g = ui.global::<WbState>();
             g.set_c_running(false);
             match res {
-                Ok((r, [ma, mb, ms, mabs])) => {
+                Ok(None) => {}
+                Ok(Some((r, [ma, mb, ms, mabs]))) => {
                     g.set_c_map_a(to_image(ma));
                     g.set_c_map_b(to_image(mb));
                     g.set_c_map_signed(to_image(ms));

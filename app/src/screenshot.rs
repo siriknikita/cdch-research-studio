@@ -155,20 +155,15 @@ pub fn run(args: &[String]) -> Result<(), String> {
                 }
             } else {
                 let names = ["single", "difference", "cdch"];
+                // Every screen computes on its own once its images are loaded.
                 let loaded = n_images == 0
-                    || (wb.get_s_has_image()
-                        && (n_images < 2 || (wb.get_d_has_result() && wb.get_c_b_loaded())));
+                    || (wb.get_s_has_result()
+                        && (n_images < 2 || (wb.get_d_has_result() && wb.get_c_has_result())));
                 match s {
                     0 => {
                         ui.global::<AppState>().invoke_apply_scale();
                         if !loaded && !timed_out {
-                            return; // wait for the images
-                        }
-                        if n_images >= 1 {
-                            wb.invoke_s_generate();
-                        }
-                        if n_images >= 2 {
-                            wb.invoke_c_run();
+                            return; // wait for the images and results
                         }
                     }
                     1 => wb.set_screen(0),

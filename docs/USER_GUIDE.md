@@ -14,7 +14,8 @@ internet connection.
 At first start the Studio shows the **simplified mode**, which reproduces the original
 CDCH Workbench page exactly: the same three screens (01 CDCH зображення, 02 Різниця
 зображень, 03 Різниця CDCH), the same controls, texts, defaults, messages and exported
-files. Its navigation is a column of tabs on the left; **« Згорнути** narrows it to the
+files. One difference: results update by themselves whenever you change an image, the
+centre, the angle step or another parameter, so there are no generate / recompute buttons. Its navigation is a column of tabs on the left; **« Згорнути** narrows it to the
 screen numbers, and **Ctrl+1/2/3** switch screens. Press **Розширений режим** at the bottom
 of the navigation for the advanced interface described below; in the advanced sidebar,
 **Simplified mode** returns. The Studio remembers the last mode.

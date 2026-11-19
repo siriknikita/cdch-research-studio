@@ -107,6 +107,7 @@ component LinePlot inherits Rectangle {
 
 export component WbCdchScreen inherits VerticalLayout {
     property <int> step-value: max(1, min(360, WbState.c-step.to-float()));
+    init => { WbState.c-shown(); }
     WbScreenHead {
         title: "Різниця CDCH";
         subtitle: "Порівнюються значення кумулятивних гістограм за однаковими параметрами, а не PNG-візуалізації";
@@ -179,15 +180,9 @@ export component WbCdchScreen inherits VerticalLayout {
                             model: ["Центр кожного зображення", "Такий самий відносний центр, як на екрані 01"];
                             current-index <=> WbState.c-center;
                             label: "Центр променів";
+                            selected => { WbState.c-center-selected(); }
                         }
                     }
-                }
-                WbButton {
-                    text: "Обчислити різницю CDCH";
-                    primary: true;
-                    enabled: !WbState.c-running;
-                    busy-look: WbState.c-running;
-                    clicked => { WbState.c-run(); }
                 }
                 Text {
                     min-height: 56px;
@@ -214,7 +209,7 @@ export component WbCdchScreen inherits VerticalLayout {
                         height: parent.height;
                         icon: "grid";
                         title: "Тут з’являться матриці CDCH і статистика";
-                        subtitle: "Оберіть два зображення ліворуч і натисніть «Обчислити різницю CDCH»";
+                        subtitle: "Оберіть два зображення ліворуч — різниця обчислиться автоматично";
                     }
                 }
             }

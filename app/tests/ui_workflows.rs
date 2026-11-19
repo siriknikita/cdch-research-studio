@@ -174,7 +174,9 @@ fn simplified_workflow(app: &App, a: &Path, b: &Path, small: &Path, exports: &Pa
     assert!(g.get_s_has_image());
     assert_eq!((g.get_s_cw(), g.get_s_ch()), (120, 90));
     assert_eq!(g.get_s_info(), "Ширина: 120px, Висота: 90px");
-    assert_eq!(g.get_s_status(), "Готовий до генерації");
+    // No "Згенерувати CDCH" button: loading generates immediately.
+    assert!(g.get_s_has_result());
+    assert_eq!(g.get_s_status(), "CDCH згенеровано");
     click(app, "Центр зображення");
     assert_eq!((g.get_s_x().as_str(), g.get_s_y().as_str()), ("60", "45"));
     assert!(g.get_s_has_result() && g.get_s_status_done());
@@ -188,18 +190,13 @@ fn simplified_workflow(app: &App, a: &Path, b: &Path, small: &Path, exports: &Pa
         app._controller.inner().state.borrow().wb.s_hist.as_deref(),
         Some(&expected)
     );
-    // alert() for an invalid step, dismissed with OK.
+    // Every change regenerates; an out-of-range step is clamped, not alerted.
     g.set_s_step("0".into());
-    click(app, "Згенерувати CDCH");
-    assert_eq!(
-        g.get_alert(),
-        "Будь ласка введіть коректне значення між 1 - 360"
-    );
-    click(app, "OK");
+    g.invoke_s_step_edited();
+    assert_eq!(g.get_s_step(), "1");
     assert_eq!(g.get_alert(), "");
     g.set_s_step("10".into());
     g.invoke_s_step_edited();
-    click(app, "Згенерувати CDCH");
     assert_eq!(
         app._controller
             .inner()
@@ -218,6 +215,14 @@ fn simplified_workflow(app: &App, a: &Path, b: &Path, small: &Path, exports: &Pa
     assert_eq!(g.get_s_x(), "119");
     g.invoke_s_pick(10.4, 20.6);
     assert_eq!((g.get_s_x().as_str(), g.get_s_y().as_str()), ("10", "21"));
+    let expected = wb::histogram_canvas(
+        &wb::single_cdch(&ferris_cdch::Analyzer::new(), &canvas, 10.0, 21.0, 10).unwrap(),
+    );
+    assert_eq!(
+        app._controller.inner().state.borrow().wb.s_hist.as_deref(),
+        Some(&expected),
+        "a click regenerates"
+    );
     // Centre by intensity.
     g.set_s_min("200".into());
     g.set_s_max("100".into());
@@ -311,15 +316,17 @@ fn simplified_workflow(app: &App, a: &Path, b: &Path, small: &Path, exports: &Pa
         g.get_c_status(),
         "Оберіть два зображення або візьміть пару з екрана 02."
     );
-    click(app, "Обчислити різницю CDCH");
-    assert_eq!(g.get_c_status(), "Для порівняння потрібні два зображення.");
+    assert!(!g.get_c_has_result());
+    // No "Обчислити різницю CDCH" button: a complete pair is computed at once.
     click(app, "Взяти пару з екрана 02");
     assert!(g.get_c_a_loaded() && g.get_c_b_loaded());
-    assert_eq!(g.get_c_status(), "");
+    assert_eq!(
+        g.get_c_status(),
+        "Готово. 360 напрямів × 256 рівнів інтенсивності."
+    );
     g.set_c_step("7".into());
     g.invoke_c_step_edited();
     assert_eq!(g.get_c_step_slider(), 7.0);
-    click(app, "Обчислити різницю CDCH");
     assert!(g.get_c_has_result());
     assert_eq!(
         g.get_c_status(),
@@ -350,7 +357,7 @@ fn simplified_workflow(app: &App, a: &Path, b: &Path, small: &Path, exports: &Pa
     assert!(exports.join("cdch_difference_signed.png").is_file());
     // Same relative centre as screen 01: (60, 45) in 120 x 90 → (128, 128).
     g.set_c_center(1);
-    click(app, "Обчислити різницю CDCH");
+    g.invoke_c_center_selected();
     assert_eq!(
         app._controller
             .inner()
@@ -363,10 +370,29 @@ fn simplified_workflow(app: &App, a: &Path, b: &Path, small: &Path, exports: &Pa
             .center,
         (128.0, 128.0)
     );
-    // A newly chosen file hides the old result (choose()).
+    // Moving the centre on screen 01 is followed when screen 03 is shown again.
+    g.invoke_s_pick(30.0, 45.0);
+    g.invoke_c_shown();
+    assert_eq!(
+        app._controller
+            .inner()
+            .state
+            .borrow()
+            .wb
+            .c_result
+            .as_ref()
+            .unwrap()
+            .center,
+        wb::source_center(30.0, 45.0, 120, 90)
+    );
+    // A newly chosen file is compared at once (here B = A, so Δ = 0).
     app.dialogs.push_open(a);
     click(app, "Зображення B");
-    assert!(!g.get_c_has_result());
+    assert!(g.get_c_has_result());
+    assert_eq!(
+        g.get_c_metrics().row_data(0).unwrap().value.as_str(),
+        wb::js_to_fixed(0.0, 6)
+    );
 
     // Navigation collapses; the mode switch leads to the advanced interface.
     click(app, "« Згорнути");

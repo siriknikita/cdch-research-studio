@@ -31,8 +31,9 @@ network connections.
 
 The Studio starts in **simplified mode**: an exact replica of the CDCH Workbench HTML
 interface and behaviour (screens 01 CDCH image, 02 image difference, 03 CDCH
-difference, with the same Ukrainian texts, defaults, exports and file names). The only
-change is the navigation: vertical tabs on the left that collapse with « Згорнути ».
+difference, with the same Ukrainian texts, defaults, exports and file names). Deliberate
+changes: vertical tabs on the left that collapse with « Згорнути », and results update
+automatically, so the generate / recompute buttons are gone.
 **Розширений режим** (at the bottom of the navigation) switches to the advanced interface
 described above, and **Simplified mode** in its sidebar switches back. The choice is
 remembered. Evidence that the replica matches the browser:

@@ -8,6 +8,10 @@
   statistics text and Chart.js charts; screen 03 writes byte-identical JSON and CSV and
   an identical PNG. Switch with «Розширений режим» / «Simplified mode»; the mode and the
   navigation state are persisted.
+- Simplified mode computes automatically: screen 01 regenerates on every change of
+  centre or step, screen 03 recomputes whenever the pair, step or centre changes; the
+  «Згенерувати CDCH», «Перерахувати» and «Обчислити різницю CDCH» buttons are gone.
+  Superseded jobs (e.g. while dragging a slider) are skipped before they start.
 - `studio-core::workbench`: the Workbench semantics (JavaScript number formatting,
   Python grouping and rounding, canvas rendering, Chart.js tick and skip rules).
 - `--screenshot` captures the simplified mode by default (`--advanced` for the old one).

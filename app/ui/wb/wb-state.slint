@@ -50,7 +50,7 @@ export global WbState {
     in property <bool> s-status-done;
     in property <bool> s-busy;
     callback s-open();
-    callback s-generate();
+
     callback s-center();
     callback s-intensity-center();
     callback s-save-png();
@@ -88,7 +88,7 @@ export global WbState {
     in property <WbChart> d-chart-cdf;
     callback d-open-a();
     callback d-open-b();
-    callback d-recompute();
+
     callback d-tol-slider(float);
     callback d-tol-edited();
     callback d-bin-slider(float);
@@ -123,7 +123,8 @@ export global WbState {
     callback c-open-a();
     callback c-open-b();
     callback c-reuse();
-    callback c-run();
+    callback c-center-selected();
+    callback c-shown();
     callback c-step-edited();
     callback c-step-slid(float);
     callback c-save-json();

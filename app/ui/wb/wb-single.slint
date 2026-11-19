@@ -181,15 +181,9 @@ export component WbSingleScreen inherits VerticalLayout {
                 spacing: 8px;
                 WbButton {
                     text: "Центр зображення";
-                    enabled: WbState.s-has-image;
-                    clicked => { WbState.s-center(); }
-                }
-                WbButton {
-                    text: "Згенерувати CDCH";
-                    primary: true;
                     horizontal-stretch: 1;
                     enabled: WbState.s-has-image;
-                    clicked => { WbState.s-generate(); }
+                    clicked => { WbState.s-center(); }
                 }
             }
             WbDivider { }
@@ -244,7 +238,7 @@ export component WbSingleScreen inherits VerticalLayout {
                     height: parent.height;
                     icon: "chart";
                     title: "Тут з’явиться гістограма CDCH";
-                    subtitle: "Завантажте зображення, оберіть центр і натисніть «Згенерувати CDCH»";
+                    subtitle: "Завантажте зображення — гістограма з’явиться автоматично";
                 }
                 if WbState.s-has-result : hist-box := VerticalLayout {
                     padding: 12px;
@@ -279,7 +273,7 @@ export component WbSingleScreen inherits VerticalLayout {
                 spacing: 16px;
                 opacity: WbState.s-has-result ? 1 : 0;
                 WbNote {
-                    text: "Змініть центр або крок і згенеруйте знову, щоб порівняти результати";
+                    text: "Змініть центр або крок — гістограма оновиться автоматично";
                     vertical-alignment: center;
                     horizontal-stretch: 1;
                 }
