@@ -1,0 +1,263 @@
+import { WbTheme, WbPanel, WbH3, WbMeta, WbDivider, WbButton, WbNumber, WbSlider, WbCheck, WbDrop, WbEmpty, WbFieldHead, WbScreenHead, WbChartView } from "wb-widgets.slint";
+import { WbState, WbChart } from "wb-state.slint";
+
+component PairItem inherits VerticalLayout {
+    in property <string> letter;
+    in property <string> role;
+    in property <bool> loaded;
+    in property <image> preview;
+    in property <string> dims;
+    callback open();
+    spacing: 6px;
+    horizontal-stretch: 1;
+    // Equal columns (CSS grid 1fr 1fr) regardless of the label widths.
+    preferred-width: 1px;
+    min-width: 0px;
+    HorizontalLayout {
+        Text { text: root.letter; font-size: 13px; font-weight: 600; color: WbTheme.text; horizontal-stretch: 1; }
+        Text { text: root.role; font-size: 12px; color: WbTheme.text-3; overflow: elide; }
+    }
+    WbDrop {
+        height: 132px;
+        loaded: root.loaded;
+        preview: root.preview;
+        label: "Зображення " + root.letter;
+        open => { root.open(); }
+    }
+    WbMeta { text: root.dims; min-height: 18px; }
+}
+
+component LegendSwatch inherits HorizontalLayout {
+    in property <color> swatch;
+    in property <string> text;
+    spacing: 6px;
+    alignment: start;
+    horizontal-stretch: 0;
+    Rectangle { width: 8px; height: 8px; y: (parent.height - 8px) / 2; border-radius: 2px; background: root.swatch; }
+    Text { text: root.text; font-size: 12px; color: WbTheme.text-2; vertical-alignment: center; }
+}
+
+component ChartBlock inherits VerticalLayout {
+    in property <string> title;
+    in property <WbChart> chart;
+    in property <color> bar-fill;
+    in property <color> bar-stroke;
+    spacing: 8px;
+    horizontal-stretch: 1;
+    Text { text: root.title; font-size: 12px; color: WbTheme.text-2; }
+    WbChartView {
+        height: 200px;
+        left: root.chart.left;
+        y-ticks: root.chart.y-ticks;
+        x-ticks: root.chart.x-ticks;
+        x-grid: root.chart.x-grid;
+        bars: root.chart.bars;
+        bar-fill: root.bar-fill;
+        bar-stroke: root.bar-stroke;
+        line-a: root.chart.line-a;
+        fill-a: root.chart.fill-a;
+        color-a: #c80000;
+        line-b: root.chart.line-b;
+        fill-b: root.chart.fill-b;
+        color-b: #0000c8;
+    }
+}
+
+export component WbDiffScreen inherits VerticalLayout {
+    WbScreenHead {
+        title: "Різниця зображень";
+        subtitle: "Попіксельно A − B з допуском: червоним — де A світліше, синім — де B світліше";
+    }
+    HorizontalLayout {
+        spacing: 16px;
+        alignment: stretch;
+        // ---------- Controls ----------
+        VerticalLayout {
+            width: 360px;
+            alignment: start;
+            WbPanel {
+                HorizontalLayout {
+                    spacing: 12px;
+                    PairItem {
+                        letter: "A";
+                        role: "від нього віднімаємо";
+                        loaded: WbState.d-a-loaded;
+                        preview: WbState.d-a-preview;
+                        dims: WbState.d-dims-a;
+                        open => { WbState.d-open-a(); }
+                    }
+                    PairItem {
+                        letter: "B";
+                        role: "віднімаємо";
+                        loaded: WbState.d-b-loaded;
+                        preview: WbState.d-b-preview;
+                        dims: WbState.d-dims-b;
+                        open => { WbState.d-open-b(); }
+                    }
+                }
+                WbDivider { }
+                VerticalLayout {
+                    spacing: 12px;
+                    HorizontalLayout { min-height: 28px; WbH3 { text: "Параметри"; } }
+                    VerticalLayout {
+                        spacing: 8px;
+                        WbFieldHead {
+                            text: "Допуск";
+                            HorizontalLayout {
+                                spacing: 6px;
+                                WbNumber {
+                                    text <=> WbState.d-tol-text;
+                                    label: "Точний допуск";
+                                    edited => { WbState.d-tol-edited(); }
+                                }
+                                Text {
+                                    text: WbState.d-percent ? "%" : "рівнів";
+                                    font-size: 12px;
+                                    color: WbTheme.text-3;
+                                    vertical-alignment: center;
+                                }
+                            }
+                        }
+                        WbSlider {
+                            minimum: 0;
+                            maximum: WbState.d-percent ? 100 : 255;
+                            value: WbState.d-tol;
+                            label: "Допуск";
+                            changed(v) => { WbState.d-tol-slider(v); }
+                        }
+                    }
+                    VerticalLayout {
+                        spacing: 8px;
+                        WbFieldHead {
+                            text: "Інтервал гістограми";
+                            WbNumber {
+                                text <=> WbState.d-bin-text;
+                                label: "Інтервал гістограми";
+                                committed => { WbState.d-bin-committed(); }
+                            }
+                        }
+                        WbSlider {
+                            minimum: 1;
+                            maximum: 64;
+                            value: WbState.d-bin;
+                            label: "Інтервал гістограми";
+                            changed(v) => { WbState.d-bin-slider(v); }
+                            released(v) => { WbState.d-bin-committed(); }
+                        }
+                    }
+                    WbCheck {
+                        text: "Порівнювати за яскравістю (grayscale)";
+                        checked <=> WbState.d-gray;
+                        toggled => { WbState.d-option-toggled(); }
+                    }
+                    WbCheck {
+                        text: "Допуск у відсотках (0–100%)";
+                        checked: WbState.d-percent;
+                        toggled(c) => { WbState.d-percent-toggled(c); }
+                    }
+                    WbCheck {
+                        text: "Масштабувати B під A (інакше A під B)";
+                        checked <=> WbState.d-swap;
+                        toggled => { WbState.d-option-toggled(); }
+                    }
+                }
+                WbButton {
+                    text: "Перерахувати";
+                    primary: true;
+                    clicked => { WbState.d-recompute(); }
+                }
+            }
+        }
+        // ---------- Results ----------
+        VerticalLayout {
+            spacing: 16px;
+            horizontal-stretch: 1;
+            alignment: start;
+            WbPanel {
+                height: 690px; // .panel-body 688 px (border-box) + 2 px border
+                HorizontalLayout {
+                    min-height: 28px;
+                    spacing: 8px;
+                    WbH3 { text: "Результат A − B"; horizontal-stretch: 0; }
+                    HorizontalLayout {
+                        padding-left: 8px;
+                        spacing: 12px;
+                        horizontal-stretch: 0;
+                        LegendSwatch { swatch: WbTheme.pos; text: "A > B"; }
+                        LegendSwatch { swatch: WbTheme.neg; text: "A < B"; }
+                    }
+                    Rectangle { horizontal-stretch: 1; }
+                    WbMeta { text: WbState.d-dims-r; }
+                }
+                Rectangle {
+                    vertical-stretch: 1;
+                    background: WbTheme.sunken;
+                    border-radius: 8px;
+                    if !WbState.d-has-result : WbEmpty {
+                        width: parent.width;
+                        height: parent.height;
+                        icon: "image";
+                        title: "Тут з’явиться карта різниці";
+                        subtitle: "Завантажте зображення A і B ліворуч";
+                    }
+                    if WbState.d-has-result : Image {
+                        x: 12px;
+                        y: 12px;
+                        width: parent.width - 24px;
+                        height: parent.height - 24px;
+                        source: WbState.d-result;
+                        image-fit: contain;
+                        image-rendering: pixelated;
+                    }
+                }
+                if WbState.d-has-result : Rectangle {
+                    height: 132px;
+                    background: WbTheme.sunken;
+                    border-radius: 8px;
+                    VerticalLayout {
+                        padding-left: 16px;
+                        padding-right: 16px;
+                        padding-top: 12px;
+                        padding-bottom: 12px;
+                        spacing: 0px;
+                        alignment: start;
+                        HorizontalLayout {
+                            alignment: start;
+                            height: 21px;
+                            Text { text: "Допуск: "; font-size: 12px; font-family: WbTheme.mono; color: WbTheme.text-2; }
+                            Text { text: WbState.d-tol-disp; font-size: 12px; font-family: WbTheme.mono; font-weight: 600; color: WbTheme.text; }
+                            Text { text: "  |  Всього пікселів: "; font-size: 12px; font-family: WbTheme.mono; color: WbTheme.text-2; }
+                            Text { text: WbState.d-total; font-size: 12px; font-family: WbTheme.mono; font-weight: 600; color: WbTheme.text; }
+                        }
+                        Text { height: 21px; text: WbState.d-red-line; font-size: 12px; font-family: WbTheme.mono; font-weight: 500; color: WbTheme.pos; }
+                        Text { height: 21px; text: WbState.d-blue-line; font-size: 12px; font-family: WbTheme.mono; font-weight: 500; color: WbTheme.neg; }
+                        Text { height: 21px; text: WbState.d-same-line; font-size: 12px; font-family: WbTheme.mono; color: WbTheme.text-2; }
+                        if WbState.d-size-note != "" : Text { height: 21px; text: WbState.d-size-note; font-size: 12px; font-family: WbTheme.mono; color: #888888; }
+                    }
+                }
+            }
+            if WbState.d-has-result : WbPanel {
+                HorizontalLayout { min-height: 28px; WbH3 { text: "Розподіл різниці"; } }
+                HorizontalLayout {
+                    spacing: 16px;
+                    ChartBlock {
+                        title: "Червоні (A > B) · частка пікселів понад допуск";
+                        chart: WbState.d-chart-red;
+                        bar-fill: #c80000bf;
+                        bar-stroke: #780000;
+                    }
+                    ChartBlock {
+                        title: "Сині (A < B) · частка пікселів понад допуск";
+                        chart: WbState.d-chart-blue;
+                        bar-fill: #0000c8bf;
+                        bar-stroke: #000078;
+                    }
+                }
+                ChartBlock {
+                    title: "CDF · накопичена частка в межах свого кольору";
+                    chart: WbState.d-chart-cdf;
+                }
+            }
+        }
+    }
+}

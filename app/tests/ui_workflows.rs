@@ -16,12 +16,13 @@ use std::rc::Rc;
 use cdch_research_studio::dialogs::ScriptedDialogs;
 use cdch_research_studio::{
     AppState, AppWindow, CompareState, Controller, ControllerOptions, DiffState, ExecMode,
-    SingleState, Theme,
+    SingleState, Theme, WbState,
 };
 use i_slint_backend_testing::ElementHandle;
 use slint::platform::{Key, WindowEvent};
 use slint::{ComponentHandle, Model};
 use studio_core::synthetic::test_card_png;
+use studio_core::workbench as wb;
 
 struct App {
     ui: AppWindow,
@@ -120,6 +121,9 @@ fn interface_workflows() {
     let small_png = write_png(&data, "small.png", 60, 45, 1);
 
     let app = start(&config);
+    // The simplified (Workbench) mode is the default; its scenario ends by switching to
+    // the advanced mode, which the remaining scenarios use.
+    simplified_workflow(&app, &a_png, &b_png, &small_png, &exports);
     startup_and_navigation(&app);
     single_image_workflow(&app, &a_png, &exports);
     difference_workflow(&app, &a_png, &b_png, &small_png, &exports);
@@ -130,6 +134,10 @@ fn interface_workflows() {
 
     // Close and reopen: preferences come back, the interface is usable again.
     let app = start(&config);
+    assert!(
+        !app.ui.global::<AppState>().get_simplified(),
+        "the chosen mode is remembered"
+    );
     reopen_recovers(&app, saved_step, &a_png);
     drop(app);
 
@@ -148,6 +156,224 @@ fn interface_workflows() {
     drop(app);
 
     let _ = std::fs::remove_dir_all(&root);
+}
+
+/// The simplified mode reproduces CDCH_Workbench_Clean.html; every number is checked
+/// against `studio_core::workbench`, which is itself checked against the HTML.
+fn simplified_workflow(app: &App, a: &Path, b: &Path, small: &Path, exports: &Path) {
+    let g = app.ui.global::<WbState>();
+    assert!(
+        app.ui.global::<AppState>().get_simplified(),
+        "simplified mode by default"
+    );
+    assert_eq!(g.get_screen(), 0);
+    assert_eq!(g.get_s_status(), "Очікує зображення");
+    // ---- 01 · single image ----
+    app.dialogs.push_open(a);
+    click(app, "Виберіть зображення");
+    assert!(g.get_s_has_image());
+    assert_eq!((g.get_s_cw(), g.get_s_ch()), (120, 90));
+    assert_eq!(g.get_s_info(), "Ширина: 120px, Висота: 90px");
+    assert_eq!(g.get_s_status(), "Готовий до генерації");
+    click(app, "Центр зображення");
+    assert_eq!((g.get_s_x().as_str(), g.get_s_y().as_str()), ("60", "45"));
+    assert!(g.get_s_has_result() && g.get_s_status_done());
+    assert_eq!(g.get_s_status(), "CDCH згенеровано");
+    let img = studio_core::loading::load_image(a).unwrap();
+    let canvas = wb::single_canvas(&img);
+    let expected = wb::histogram_canvas(
+        &wb::single_cdch(&ferris_cdch::Analyzer::new(), &canvas, 60.0, 45.0, 1).unwrap(),
+    );
+    assert_eq!(
+        app._controller.inner().state.borrow().wb.s_hist.as_deref(),
+        Some(&expected)
+    );
+    // alert() for an invalid step, dismissed with OK.
+    g.set_s_step("0".into());
+    click(app, "Згенерувати CDCH");
+    assert_eq!(
+        g.get_alert(),
+        "Будь ласка введіть коректне значення між 1 - 360"
+    );
+    click(app, "OK");
+    assert_eq!(g.get_alert(), "");
+    g.set_s_step("10".into());
+    g.invoke_s_step_edited();
+    click(app, "Згенерувати CDCH");
+    assert_eq!(
+        app._controller
+            .inner()
+            .state
+            .borrow()
+            .wb
+            .s_result
+            .as_ref()
+            .unwrap()
+            .n_rays(),
+        36
+    );
+    // Number fields round and clamp like the page; clicks pick canvas pixels.
+    g.set_s_x("500".into());
+    g.invoke_s_x_edited();
+    assert_eq!(g.get_s_x(), "119");
+    g.invoke_s_pick(10.4, 20.6);
+    assert_eq!((g.get_s_x().as_str(), g.get_s_y().as_str()), ("10", "21"));
+    // Centre by intensity.
+    g.set_s_min("200".into());
+    g.set_s_max("100".into());
+    click(app, "Знайти центр");
+    assert_eq!(
+        g.get_alert(),
+        "Будь ласка, введіть коректний діапазон інтенсивності."
+    );
+    click(app, "OK");
+    g.set_s_min("0".into());
+    g.set_s_max("255".into());
+    click(app, "Знайти центр");
+    assert_eq!((g.get_s_x().as_str(), g.get_s_y().as_str()), ("60", "45"));
+    *app.dialogs.png_path.borrow_mut() = Some(exports.join("histogram_image.png"));
+    click(app, "Зберегти PNG");
+    assert!(exports.join("histogram_image.png").is_file());
+
+    // ---- 02 · image difference ----
+    click(app, "Різниця зображень");
+    assert_eq!(g.get_screen(), 1);
+    app.dialogs.push_open(a);
+    click(app, "Зображення A");
+    assert!(!g.get_d_has_result(), "needs both images");
+    app.dialogs.push_open(small);
+    click(app, "Зображення B");
+    assert!(g.get_d_has_result());
+    assert_eq!(
+        g.get_d_dims_r(),
+        "60 × 45 px",
+        "A scaled to B, as in the Workbench"
+    );
+    assert_eq!(
+        g.get_d_size_note(),
+        "Розміри були різні — вирівняли до 60×45."
+    );
+    app.dialogs.push_open(b);
+    click(app, "Зображення B");
+    assert_eq!(g.get_d_size_note(), "");
+    let (ia, ib) = (
+        studio_core::loading::load_image(a).unwrap(),
+        studio_core::loading::load_image(b).unwrap(),
+    );
+    let p = wb::DiffParams {
+        grayscale: true,
+        percent: false,
+        tolerance: 10,
+        scale_b_to_a: false,
+        step: 4,
+    };
+    let r = wb::pixel_difference(&ia, &ib, &p);
+    assert_eq!(
+        g.get_d_red_line().as_str(),
+        format!(
+            "Червоних (A > B): {} ({}%)",
+            wb::py_grouped(r.positive),
+            r.percent_of(r.positive)
+        )
+    );
+    assert_eq!(g.get_d_total(), wb::py_grouped(10_800));
+    g.invoke_d_tol_slider(30.0);
+    assert_eq!(g.get_d_tol_text(), "30");
+    g.invoke_d_percent_toggled(true);
+    assert_eq!(
+        (g.get_d_tol(), g.get_d_tol_text().as_str()),
+        (12.0, "12"),
+        "Python round(30*100/255)"
+    );
+    let r = wb::pixel_difference(
+        &ia,
+        &ib,
+        &wb::DiffParams {
+            percent: true,
+            tolerance: 12,
+            ..p
+        },
+    );
+    assert_eq!(g.get_d_tol_disp(), "12%");
+    assert_eq!(
+        g.get_d_blue_line().as_str(),
+        format!(
+            "Синіх (A < B): {} ({}%)",
+            wb::py_grouped(r.negative),
+            r.percent_of(r.negative)
+        )
+    );
+    assert!(g.get_d_chart_red().y_ticks.row_count() >= 2);
+
+    // ---- 03 · CDCH difference ----
+    click(app, "Різниця CDCH");
+    assert_eq!(
+        g.get_c_status(),
+        "Оберіть два зображення або візьміть пару з екрана 02."
+    );
+    click(app, "Обчислити різницю CDCH");
+    assert_eq!(g.get_c_status(), "Для порівняння потрібні два зображення.");
+    click(app, "Взяти пару з екрана 02");
+    assert!(g.get_c_a_loaded() && g.get_c_b_loaded());
+    assert_eq!(g.get_c_status(), "");
+    g.set_c_step("7".into());
+    g.invoke_c_step_edited();
+    assert_eq!(g.get_c_step_slider(), 7.0);
+    click(app, "Обчислити різницю CDCH");
+    assert!(g.get_c_has_result());
+    assert_eq!(
+        g.get_c_status(),
+        "Готово. 52 напрямів × 256 рівнів інтенсивності."
+    );
+    let reference =
+        wb::cdch_pair(&ferris_cdch::Analyzer::new(), &ia, &ib, 7, (128.0, 128.0)).unwrap();
+    assert_eq!(
+        g.get_c_metrics().row_data(0).unwrap().value.as_str(),
+        wb::js_to_fixed(reference.mae, 6)
+    );
+    assert_eq!(
+        g.invoke_c_probe_at(1, 200).as_str(),
+        wb::probe_text(&reference, 1, 200)
+    );
+    *app.dialogs.png_path.borrow_mut() = Some(exports.join("cdch_difference_signed.png"));
+    click(app, "Статистика JSON");
+    click(app, "Δ-матриця CSV");
+    click(app, "Карта різниці PNG");
+    assert_eq!(
+        std::fs::read_to_string(exports.join("cdch_difference_stats.json")).unwrap(),
+        wb::stats_json(&reference)
+    );
+    assert_eq!(
+        std::fs::read_to_string(exports.join("cdch_difference_signed.csv")).unwrap(),
+        wb::signed_csv(&reference)
+    );
+    assert!(exports.join("cdch_difference_signed.png").is_file());
+    // Same relative centre as screen 01: (60, 45) in 120 x 90 → (128, 128).
+    g.set_c_center(1);
+    click(app, "Обчислити різницю CDCH");
+    assert_eq!(
+        app._controller
+            .inner()
+            .state
+            .borrow()
+            .wb
+            .c_result
+            .as_ref()
+            .unwrap()
+            .center,
+        (128.0, 128.0)
+    );
+    // A newly chosen file hides the old result (choose()).
+    app.dialogs.push_open(a);
+    click(app, "Зображення B");
+    assert!(!g.get_c_has_result());
+
+    // Navigation collapses; the mode switch leads to the advanced interface.
+    click(app, "« Згорнути");
+    assert!(g.get_nav_collapsed());
+    click(app, "»");
+    click(app, "Розширений режим");
+    assert!(!app.ui.global::<AppState>().get_simplified());
 }
 
 fn startup_and_navigation(app: &App) {

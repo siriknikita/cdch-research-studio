@@ -61,6 +61,8 @@ pub struct State {
     pub single: SingleData,
     pub diff: DiffData,
     pub compare: CompareData,
+    /// Simplified (Workbench) mode.
+    pub wb: crate::simple::WbData,
 }
 
 pub struct Inner {
@@ -139,6 +141,7 @@ impl Controller {
                 single: SingleData::default(),
                 diff: DiffData::default(),
                 compare: CompareData::default(),
+                wb: crate::simple::WbData::default(),
             }),
             dialogs: opts.dialogs,
             exec: Executor::new(opts.exec),
@@ -157,6 +160,7 @@ impl Controller {
         single::wire(ui);
         difference::wire(ui);
         compare::wire(ui);
+        crate::simple::wire(ui);
         if let Some(w) = warning {
             inner.notice(w, true);
         }
@@ -184,6 +188,7 @@ impl Controller {
             difference::load_path(&self.inner, false, p.clone());
             compare::load_path(&self.inner, false, p.clone());
         }
+        crate::simple::open_paths(&self.inner, paths);
     }
 }
 
@@ -212,6 +217,7 @@ fn apply_settings_to_ui(ui: &AppWindow, s: &Settings) {
     single::apply_settings(ui, s);
     difference::apply_settings(ui, s);
     compare::apply_settings(ui, s);
+    crate::simple::apply_settings(ui, s);
 }
 
 /// Read every persisted field back from the interface.
@@ -238,6 +244,7 @@ fn settings_from_ui(ui: &AppWindow, previous: &Settings) -> Settings {
     single::read_settings(ui, &mut s);
     difference::read_settings(ui, &mut s);
     compare::read_settings(ui, &mut s);
+    crate::simple::read_settings(ui, &mut s);
     s.sanitized()
 }
 

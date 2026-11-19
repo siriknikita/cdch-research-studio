@@ -27,6 +27,17 @@ reproduces the original JavaScript bit for bit. The Studio does not contain a CD
 implementation of its own. Images never leave the computer, and the application makes no
 network connections.
 
+## Simplified and advanced mode
+
+The Studio starts in **simplified mode**: an exact replica of the CDCH Workbench HTML
+interface and behaviour (screens 01 CDCH image, 02 image difference, 03 CDCH
+difference, with the same Ukrainian texts, defaults, exports and file names). The only
+change is the navigation: vertical tabs on the left that collapse with « Згорнути ».
+**Розширений режим** (at the bottom of the navigation) switches to the advanced interface
+described above, and **Simplified mode** in its sidebar switches back. The choice is
+remembered. Evidence that the replica matches the browser:
+[docs/evidence/simplified_mode_browser_equivalence.md](docs/evidence/simplified_mode_browser_equivalence.md).
+
 ## Run it
 
 ```bash

@@ -94,6 +94,10 @@ pub struct Settings {
     pub export_file_names: bool,
     /// Optional overlap avoidance (Windows only).
     pub overlap_avoidance: bool,
+    /// Simplified mode: the exact CDCH Workbench interface (default on).
+    pub simplified_mode: bool,
+    /// Simplified mode: navigation collapsed.
+    pub wb_nav_collapsed: bool,
     /// Single-image angle step.
     pub single_angle_step: u32,
     /// Recompute automatically when parameters change.
@@ -135,6 +139,8 @@ impl Default for Settings {
             alpha: AlphaChoice::Ignore,
             export_file_names: true,
             overlap_avoidance: false,
+            simplified_mode: true,
+            wb_nav_collapsed: false,
             single_angle_step: 1,
             single_auto_recompute: true,
             single_preprocess: 0,

@@ -1,5 +1,17 @@
 # Changelog
 
+## [Unreleased]
+
+- **Simplified mode** (now the default): a replica of the CDCH Workbench HTML interface
+  and behaviour in Rust, with vertical, collapsible navigation tabs. Screen 01 draws the
+  histogram canvas like the page; screen 02 reproduces the float32 pixel difference,
+  statistics text and Chart.js charts; screen 03 writes byte-identical JSON and CSV and
+  an identical PNG. Switch with «Розширений режим» / «Simplified mode»; the mode and the
+  navigation state are persisted.
+- `studio-core::workbench`: the Workbench semantics (JavaScript number formatting,
+  Python grouping and rounding, canvas rendering, Chart.js tick and skip rules).
+- `--screenshot` captures the simplified mode by default (`--advanced` for the old one).
+
 ## [0.1.0] — 2026-11-18
 
 First version.

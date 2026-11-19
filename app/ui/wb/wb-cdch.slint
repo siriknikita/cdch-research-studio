@@ -1,0 +1,302 @@
+import { WbTheme, WbPanel, WbH3, WbMeta, WbNote, WbDivider, WbButton, WbNumber, WbSlider, WbSelect, WbDrop, WbEmpty, WbFieldHead, WbScreenHead } from "wb-widgets.slint";
+import { WbState } from "wb-state.slint";
+
+component PairTile inherits VerticalLayout {
+    in property <string> letter;
+    in property <bool> loaded;
+    in property <image> preview;
+    in property <string> dims;
+    callback open();
+    spacing: 6px;
+    horizontal-stretch: 1;
+    preferred-width: 1px;
+    min-width: 0px;
+    Text { text: root.letter; font-size: 13px; font-weight: 600; color: WbTheme.text; }
+    WbDrop {
+        height: 132px;
+        loaded: root.loaded;
+        preview: root.preview;
+        label: "Зображення " + root.letter;
+        open => { root.open(); }
+    }
+    WbMeta { text: root.dims; min-height: 18px; }
+}
+
+// One matrix canvas: rays x 256, pixelated, aspect 360/256, hover probe.
+component MapPanel inherits WbPanel {
+    in property <image> source;
+    in property <string> title;
+    in property <bool> signed-title;
+    body-spacing: 12px;
+    horizontal-stretch: 1;
+    HorizontalLayout {
+        spacing: 4px;
+        alignment: start;
+        Text { text: root.title; font-size: 13px; font-weight: 600; color: WbTheme.text; }
+        if root.signed-title : HorizontalLayout {
+            padding-left: 4px;
+            Text { text: "червоний"; font-size: 12px; color: WbTheme.pos; vertical-alignment: center; }
+            Text { text: " B > A · "; font-size: 12px; color: WbTheme.text-3; vertical-alignment: center; }
+            Text { text: "синій"; font-size: 12px; color: WbTheme.neg; vertical-alignment: center; }
+            Text { text: " B < A"; font-size: 12px; color: WbTheme.text-3; vertical-alignment: center; }
+        }
+    }
+    Rectangle {
+        height: self.width * 256 / 360;
+        border-radius: 4px;
+        border-width: 1px;
+        border-color: WbTheme.line;
+        background: WbTheme.sunken;
+        clip: true;
+        Image {
+            width: parent.width;
+            height: parent.height;
+            source: root.source;
+            image-fit: fill;
+            image-rendering: pixelated;
+        }
+        TouchArea {
+            mouse-cursor: crosshair;
+            pointer-event(event) => {
+                if (event.kind == PointerEventKind.move) {
+                    WbState.c-probe = WbState.c-probe-at(
+                        max(0, min(WbState.c-rays - 1, floor(self.mouse-x / self.width * WbState.c-rays))),
+                        255 - max(0, min(255, floor(self.mouse-y / self.height * 256))));
+                }
+            }
+            changed has-hover => {
+                if (!self.has-hover) {
+                    WbState.c-probe = "Наведіть курсор на матрицю для значень";
+                }
+            }
+        }
+    }
+}
+
+// drawLine(): a 700 x 180 canvas scaled to the column width.
+component LinePlot inherits Rectangle {
+    in property <string> path;      // view box 644 x 144 (plot area)
+    in property <string> max-label;
+    in property <string> x-label;
+    property <float> s: root.width / 700px;
+    height: root.width * 180 / 700;
+    background: white;
+    border-radius: 4px;
+    // Axes: (44,10) → (44,154) → (688,154), colour #d6dce5.
+    Rectangle { x: 44px * root.s; y: 10px * root.s; width: max(1px, 1px * root.s); height: 144px * root.s; background: #d6dce5; }
+    Rectangle { x: 44px * root.s; y: 154px * root.s; width: 644px * root.s; height: max(1px, 1px * root.s); background: #d6dce5; }
+    if root.path != "" : Path {
+        x: 44px * root.s;
+        y: 10px * root.s;
+        width: 644px * root.s;
+        height: 144px * root.s;
+        viewbox-width: 644;
+        viewbox-height: 144;
+        fit: fill;
+        commands: root.path;
+        stroke: #2a57c6;
+        stroke-width: 2px * root.s;
+        fill: transparent;
+    }
+    // Labels: 12px system-ui #576170; baselines at y = 20, 158, 175.
+    Text { x: 2px * root.s; y: (20px - 10px) * root.s; text: root.max-label; font-size: 12px * root.s; color: #576170; }
+    Text { x: 25px * root.s; y: (158px - 10px) * root.s; text: "0"; font-size: 12px * root.s; color: #576170; }
+    Text { x: 44px * root.s; y: (175px - 10px) * root.s; text: "0"; font-size: 12px * root.s; color: #576170; }
+    Text { x: 610px * root.s; y: (175px - 10px) * root.s; text: root.x-label; font-size: 12px * root.s; color: #576170; }
+}
+
+export component WbCdchScreen inherits VerticalLayout {
+    property <int> step-value: max(1, min(360, WbState.c-step.to-float()));
+    WbScreenHead {
+        title: "Різниця CDCH";
+        subtitle: "Порівнюються значення кумулятивних гістограм за однаковими параметрами, а не PNG-візуалізації";
+    }
+    HorizontalLayout {
+        spacing: 16px;
+        // ---------- Controls ----------
+        VerticalLayout {
+            width: 360px;
+            alignment: start;
+            WbPanel {
+                VerticalLayout {
+                    spacing: 12px;
+                    HorizontalLayout {
+                        spacing: 12px;
+                        PairTile {
+                            letter: "A";
+                            loaded: WbState.c-a-loaded;
+                            preview: WbState.c-a-preview;
+                            dims: WbState.c-dims-a;
+                            open => { WbState.c-open-a(); }
+                        }
+                        PairTile {
+                            letter: "B";
+                            loaded: WbState.c-b-loaded;
+                            preview: WbState.c-b-preview;
+                            dims: WbState.c-dims-b;
+                            open => { WbState.c-open-b(); }
+                        }
+                    }
+                    WbButton {
+                        text: "Взяти пару з екрана 02";
+                        clicked => { WbState.c-reuse(); }
+                    }
+                }
+                WbDivider { }
+                VerticalLayout {
+                    spacing: 12px;
+                    HorizontalLayout {
+                        min-height: 28px;
+                        WbH3 { text: "Параметри"; horizontal-stretch: 1; }
+                        WbMeta { text: "\{ceil(360 / root.step-value)} напрямів"; }
+                    }
+                    VerticalLayout {
+                        spacing: 8px;
+                        WbFieldHead {
+                            text: "Крок кута";
+                            HorizontalLayout {
+                                spacing: 6px;
+                                WbNumber {
+                                    text <=> WbState.c-step;
+                                    label: "Крок кута";
+                                    edited => { WbState.c-step-edited(); }
+                                }
+                                Text { text: "°"; font-size: 12px; color: WbTheme.text-3; vertical-alignment: center; }
+                            }
+                        }
+                        WbSlider {
+                            minimum: 1;
+                            maximum: 30;
+                            value: WbState.c-step-slider;
+                            label: "Крок кута";
+                            changed(v) => { WbState.c-step-slid(v); }
+                        }
+                    }
+                    VerticalLayout {
+                        spacing: 8px;
+                        Text { text: "Центр променів"; font-size: 13px; color: WbTheme.text-2; }
+                        WbSelect {
+                            model: ["Центр кожного зображення", "Такий самий відносний центр, як на екрані 01"];
+                            current-index <=> WbState.c-center;
+                            label: "Центр променів";
+                        }
+                    }
+                }
+                WbButton {
+                    text: "Обчислити різницю CDCH";
+                    primary: true;
+                    enabled: !WbState.c-running;
+                    busy-look: WbState.c-running;
+                    clicked => { WbState.c-run(); }
+                }
+                Text {
+                    min-height: 56px;
+                    text: WbState.c-status;
+                    font-size: 12px;
+                    color: WbTheme.text-2;
+                    wrap: word-wrap;
+                    accessible-role: text;
+                }
+                WbDivider { }
+                WbNote { text: "Обидва зображення масштабуються до 256 × 256."; }
+            }
+        }
+        // ---------- Results ----------
+        VerticalLayout {
+            spacing: 16px;
+            horizontal-stretch: 1;
+            alignment: start;
+            if !WbState.c-has-result : WbPanel {
+                Rectangle {
+                    min-height: 420px;
+                    WbEmpty {
+                        width: parent.width;
+                        height: parent.height;
+                        icon: "grid";
+                        title: "Тут з’являться матриці CDCH і статистика";
+                        subtitle: "Оберіть два зображення ліворуч і натисніть «Обчислити різницю CDCH»";
+                    }
+                }
+            }
+            if WbState.c-has-result : HorizontalLayout {
+                Text { text: "Матриці: напрям (вісь X) × інтенсивність (вісь Y)"; font-size: 12px; color: WbTheme.text-3; vertical-alignment: center; horizontal-stretch: 1; }
+                Rectangle {
+                    width: probe.preferred-width + 18px;
+                    height: 24px;
+                    background: WbTheme.surface;
+                    border-width: 1px;
+                    border-color: WbTheme.line;
+                    border-radius: 6px;
+                    probe := Text {
+                        text: WbState.c-probe;
+                        font-size: 12px;
+                        font-family: WbTheme.mono;
+                        color: WbTheme.text-2;
+                        vertical-alignment: center;
+                        horizontal-alignment: center;
+                    }
+                }
+            }
+            if WbState.c-has-result : HorizontalLayout {
+                spacing: 16px;
+                MapPanel { title: "CDCH A"; source: WbState.c-map-a; }
+                MapPanel { title: "CDCH B"; source: WbState.c-map-b; }
+            }
+            if WbState.c-has-result : HorizontalLayout {
+                spacing: 16px;
+                MapPanel { title: "Δ = B − A"; signed-title: true; source: WbState.c-map-signed; }
+                MapPanel { title: "|Δ| · абсолютна різниця"; source: WbState.c-map-abs; }
+            }
+            if WbState.c-has-result : WbPanel {
+                HorizontalLayout { min-height: 28px; WbH3 { text: "Статистика різниці"; } }
+                Rectangle {
+                    border-width: 1px;
+                    border-color: WbTheme.line;
+                    border-radius: 8px;
+                    background: WbTheme.line;
+                    clip: true;
+                    HorizontalLayout {
+                        padding: 1px;
+                        spacing: 1px;
+                        for m in WbState.c-metrics : Rectangle {
+                            horizontal-stretch: 1;
+                            preferred-width: 1px;
+                            min-width: 0px;
+                            background: WbTheme.surface;
+                            VerticalLayout {
+                                padding: 12px;
+                                spacing: 4px;
+                                Text { text: m.label; font-size: 12px; color: WbTheme.text-3; overflow: elide; }
+                                Text { text: m.value; font-size: 16px; font-weight: 500; font-family: WbTheme.mono; color: WbTheme.text; overflow: elide; }
+                            }
+                        }
+                    }
+                }
+                HorizontalLayout {
+                    spacing: 16px;
+                    VerticalLayout {
+                        spacing: 8px;
+                        horizontal-stretch: 1;
+                        Text { text: "Середня |Δ| за кутом"; font-size: 12px; color: WbTheme.text-2; }
+                        LinePlot { path: WbState.c-angle-path; max-label: WbState.c-angle-max; x-label: "Кут, °"; }
+                    }
+                    VerticalLayout {
+                        spacing: 8px;
+                        horizontal-stretch: 1;
+                        Text { text: "Середня |Δ| за інтенсивністю"; font-size: 12px; color: WbTheme.text-2; }
+                        LinePlot { path: WbState.c-int-path; max-label: WbState.c-int-max; x-label: "Інтенсивність"; }
+                    }
+                }
+                WbDivider { }
+                HorizontalLayout {
+                    spacing: 8px;
+                    alignment: start;
+                    Text { text: "Експорт"; font-size: 12px; font-weight: 500; color: WbTheme.text-3; vertical-alignment: center; }
+                    WbButton { text: "Статистика JSON"; clicked => { WbState.c-save-json(); } }
+                    WbButton { text: "Δ-матриця CSV"; clicked => { WbState.c-save-csv(); } }
+                    WbButton { text: "Карта різниці PNG"; clicked => { WbState.c-save-png(); } }
+                }
+            }
+        }
+    }
+}

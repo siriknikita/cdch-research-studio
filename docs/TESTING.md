@@ -5,13 +5,18 @@
 | Layer | Location | What it checks |
 |---|---|---|
 | Image-difference unit tests (15) | `crates/image-diff/src/tests.rs` | identical images; uniform positive and negative differences; mixed signs (sign kept before binning, swap symmetry); strict tolerance and boundary magnitudes (|D| = 255, |D| = t); NumPy bin-edge semantics over all quarter levels; count conservation and monotone cumulative curves for 75 parameter combinations; channel selection; invalid sizes, tolerances and bin widths; determinism; cancellation; rendering colours, neutral zero, monotone colour intensity, Workbench-overlay formula, rendering does not modify data |
-| Core workflow tests (9 + 3 unit) | `crates/studio-core/tests/workflows.rs` | decoding PNG/JPEG/WebP/BMP/TIFF/GIF, 16-bit and greyscale sources, transparency detection; corrupt, truncated, non-image, missing and oversized (declared 100,000²) files; preprocessing rules; centre modes; single-image analysis equal to a direct Ferris call; all three export bundles (file set, checksums, CSV/NPY round trips, no absolute paths, file-name opt-out); size-mismatch refusal and each alignment; CDCH comparison (operand order cell by cell, metric identities, mismatched steps); settings round trip, sanitizing and corrupt-file recovery; timestamps; NPY header layout |
+| Core workflow tests (9 + 10 unit) | `crates/studio-core/tests/workflows.rs` | decoding PNG/JPEG/WebP/BMP/TIFF/GIF, 16-bit and greyscale sources, transparency detection; corrupt, truncated, non-image, missing and oversized (declared 100,000²) files; preprocessing rules; centre modes; single-image analysis equal to a direct Ferris call; all three export bundles (file set, checksums, CSV/NPY round trips, no absolute paths, file-name opt-out); size-mismatch refusal and each alignment; CDCH comparison (operand order cell by cell, metric identities, mismatched steps); settings round trip, sanitizing and corrupt-file recovery; timestamps; NPY header layout |
 | Window-awareness tests (5) | `crates/window-awareness/src/lib.rs` | rectangle geometry, edge bands, union area without double counting, hysteresis of the side recommendation, provider availability per platform |
-| App unit tests (2) | `app/src/util.rs` | formatting, bounded display buffers |
+| Workbench unit tests (7, part of the 10) | `crates/studio-core/src/workbench.rs` | JavaScript `toFixed`/`Number` formatting, Python grouping, histogram canvas, Chart.js ticks and skipping, pixel difference, CDCH pair statistics |
+| App unit tests (4) | `app/src/util.rs`, `app/src/simple.rs` | formatting, bounded display buffers, `parseInt` and Python rounding helpers |
 | **Interface workflow tests** (1 scenario test) | `app/tests/ui_workflows.rs` | the real `AppWindow` and controller on Slint's testing backend, driven through accessibility labels and keyboard events (details below) |
 | Headless end-to-end | `cdch-research-studio --self-test` | synthetic images → decode → all three analyses → all three exports → file checks, on the release binary |
 
-The interface test reproduces the complete research workflow: launch → navigation by
+The interface test first drives the **simplified mode** (default): all three Workbench
+screens, invalid-step alerts, centre by intensity, image difference with both tolerance
+units and size alignment, CDCH difference, and every export compared with
+`studio_core::workbench`. It then clicks «Розширений режим» and reproduces the complete
+advanced workflow: launch → navigation by
 mouse and shortcuts → open an image (cancelled dialog first) → automatic CDCH → probe and
 per-ray table → invalid centres rejected and recovered → angle step change → click-to-set
 centre → centre by intensity (valid and invalid ranges) → export (cancelled, then real;
@@ -29,7 +34,7 @@ Run everything with `cargo test --workspace` (the interface tests need no displa
 
 | Command | Result |
 |---|---|
-| `cargo test --workspace` | 35 tests passed (15 + 3 + 9 + 5 + 2 + 1 interface scenario), 0 failed |
+| `cargo test --workspace` | 44 tests passed (15 + 10 + 9 + 5 + 4 + 1 interface scenario), 0 failed (2026-11-19, with simplified mode) |
 | `cargo clippy --workspace --all-targets -- -D warnings` | clean (macOS host and `x86_64-pc-windows-msvc`) |
 | `cargo fmt --all -- --check` | clean |
 | `cargo build --release --workspace` | success; binary 21 MB |

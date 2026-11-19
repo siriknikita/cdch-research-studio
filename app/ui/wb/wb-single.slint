@@ -1,0 +1,294 @@
+import { WbTheme, WbPanel, WbH3, WbMeta, WbNote, WbDivider, WbButton, WbNumber, WbSlider, WbStatus, WbDrop, WbEmpty, WbFieldHead, WbScreenHead } from "wb-widgets.slint";
+import { WbState } from "wb-state.slint";
+
+// The canvas with the image and the red centre marker (radius 5 canvas px).
+component WbImageCanvas inherits Rectangle {
+    property <float> scale: min(1, min(root.width / (max(1, WbState.s-cw) * 1px), 244px / (max(1, WbState.s-ch) * 1px)));
+    property <length> dw: WbState.s-cw * root.scale * 1px;
+    property <length> dh: WbState.s-ch * root.scale * 1px;
+    height: root.dh;
+    Rectangle {
+        x: (root.width - root.dw) / 2;
+        width: root.dw;
+        height: root.dh;
+        border-radius: 4px;
+        clip: true;
+        Image {
+            width: parent.width;
+            height: parent.height;
+            source: WbState.s-canvas;
+            image-fit: fill;
+        }
+        Rectangle {
+            x: WbState.s-marker-x * root.scale * 1px - 5px * root.scale;
+            y: WbState.s-marker-y * root.scale * 1px - 5px * root.scale;
+            width: 10px * root.scale;
+            height: 10px * root.scale;
+            border-radius: 5px * root.scale;
+            background: red;
+        }
+        TouchArea {
+            mouse-cursor: crosshair;
+            clicked => {
+                WbState.s-pick(self.mouse-x / (root.scale * 1px), self.mouse-y / (root.scale * 1px));
+            }
+        }
+    }
+}
+
+export component WbSingleScreen inherits VerticalLayout {
+    property <int> step-value: max(1, min(360, WbState.s-step.to-float()));
+    WbScreenHead {
+        title: "Генерація CDCH";
+        subtitle: "Кумулятивна гістограма за променями з обраного центру";
+    }
+    HorizontalLayout {
+        spacing: 16px;
+        // ---------- Controls ----------
+        WbPanel {
+            width: 360px;
+            HorizontalLayout {
+                min-height: 28px;
+                WbH3 { text: "Вхідне зображення"; horizontal-stretch: 1; }
+                if WbState.s-has-image : Rectangle {
+                    width: replace.preferred-width;
+                    replace := Text {
+                        text: "Замінити";
+                        font-size: 12px;
+                        font-weight: 500;
+                        font-family: WbTheme.mono;
+                        color: rtouch.has-hover ? WbTheme.text : WbTheme.text-2;
+                        vertical-alignment: center;
+                    }
+                    Rectangle {
+                        y: parent.height / 2 + 9px;
+                        height: 1px;
+                        background: WbTheme.line-strong;
+                    }
+                    rtouch := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => { WbState.s-open(); }
+                    }
+                }
+            }
+            if !WbState.s-has-image : WbDrop {
+                height: 300px;
+                show-icon: true;
+                pad: 16px;
+                strong-text: "Виберіть або перетягніть зображення";
+                small-text: "PNG, JPEG, WebP · обробляється локально";
+                label: "Виберіть зображення";
+                open => { WbState.s-open(); }
+            }
+            if WbState.s-has-image : Rectangle {
+                height: 300px;
+                background: WbTheme.sunken;
+                border-radius: 8px;
+                VerticalLayout {
+                    padding: 12px;
+                    spacing: 8px;
+                    alignment: center;
+                    WbImageCanvas { }
+                    Text {
+                        text: "Клікніть на зображенні, щоб перенести центр променів";
+                        font-size: 11px;
+                        color: WbTheme.text-3;
+                        wrap: word-wrap;
+                    }
+                }
+            }
+            WbMeta {
+                text: WbState.s-info;
+                opacity: WbState.s-has-image ? 1 : 0;
+            }
+            WbDivider { }
+            VerticalLayout {
+                spacing: 12px;
+                HorizontalLayout {
+                    min-height: 28px;
+                    WbH3 { text: "Параметри"; horizontal-stretch: 1; }
+                    WbMeta { text: "\{ceil(360 / root.step-value)} напрямів"; }
+                }
+                HorizontalLayout {
+                    spacing: 16px;
+                    VerticalLayout {
+                        spacing: 8px;
+                        horizontal-stretch: 1;
+                        WbFieldHead {
+                            text: "Центр X";
+                            WbNumber {
+                                text <=> WbState.s-x;
+                                label: "Центр X";
+                                edited => { WbState.s-x-edited(); }
+                            }
+                        }
+                        WbSlider {
+                            minimum: 0;
+                            maximum: max(0, WbState.s-cw - 1);
+                            value: WbState.s-x.to-float();
+                            label: "Центр X";
+                            changed(v) => { WbState.s-slider(0, v); }
+                        }
+                    }
+                    VerticalLayout {
+                        spacing: 8px;
+                        horizontal-stretch: 1;
+                        WbFieldHead {
+                            text: "Центр Y";
+                            WbNumber {
+                                text <=> WbState.s-y;
+                                label: "Центр Y";
+                                edited => { WbState.s-y-edited(); }
+                            }
+                        }
+                        WbSlider {
+                            minimum: 0;
+                            maximum: max(0, WbState.s-ch - 1);
+                            value: WbState.s-y.to-float();
+                            label: "Центр Y";
+                            changed(v) => { WbState.s-slider(1, v); }
+                        }
+                    }
+                }
+                VerticalLayout {
+                    spacing: 8px;
+                    WbFieldHead {
+                        text: "Крок за кутом";
+                        HorizontalLayout {
+                            spacing: 6px;
+                            WbNumber {
+                                text <=> WbState.s-step;
+                                label: "Крок за кутом";
+                                edited => { WbState.s-step-edited(); }
+                            }
+                            Text { text: "°"; font-size: 12px; color: WbTheme.text-3; vertical-alignment: center; }
+                        }
+                    }
+                    WbSlider {
+                        minimum: 1;
+                        maximum: 30;
+                        value: max(1, min(30, WbState.s-step.to-float()));
+                        label: "Крок за кутом";
+                        changed(v) => { WbState.s-slider(2, v); }
+                    }
+                    HorizontalLayout {
+                        Text { text: "1° · детально"; font-size: 11px; color: WbTheme.text-3; horizontal-stretch: 1; }
+                        Text { text: "30° · швидко"; font-size: 11px; color: WbTheme.text-3; }
+                    }
+                }
+            }
+            HorizontalLayout {
+                spacing: 8px;
+                WbButton {
+                    text: "Центр зображення";
+                    enabled: WbState.s-has-image;
+                    clicked => { WbState.s-center(); }
+                }
+                WbButton {
+                    text: "Згенерувати CDCH";
+                    primary: true;
+                    horizontal-stretch: 1;
+                    enabled: WbState.s-has-image;
+                    clicked => { WbState.s-generate(); }
+                }
+            }
+            WbDivider { }
+            VerticalLayout {
+                spacing: 12px;
+                HorizontalLayout {
+                    min-height: 28px;
+                    WbH3 { text: "Центр за інтенсивністю"; }
+                }
+                HorizontalLayout {
+                    spacing: 8px;
+                    alignment: start;
+                    VerticalLayout {
+                        spacing: 4px;
+                        alignment: end;
+                        Text { text: "Min"; font-size: 12px; color: WbTheme.text-3; }
+                        WbNumber { text <=> WbState.s-min; label: "Min"; }
+                    }
+                    VerticalLayout {
+                        spacing: 4px;
+                        alignment: end;
+                        Text { text: "Max"; font-size: 12px; color: WbTheme.text-3; }
+                        WbNumber { text <=> WbState.s-max; label: "Max"; }
+                    }
+                    Rectangle { horizontal-stretch: 1; }
+                    VerticalLayout {
+                        alignment: end;
+                        WbButton {
+                            text: "Знайти центр";
+                            enabled: WbState.s-has-image;
+                            clicked => { WbState.s-intensity-center(); }
+                        }
+                    }
+                }
+            }
+        }
+        // ---------- Result ----------
+        WbPanel {
+            horizontal-stretch: 1;
+            HorizontalLayout {
+                min-height: 28px;
+                WbH3 { text: "Результат"; horizontal-stretch: 1; }
+                WbStatus { text: WbState.s-status; done: WbState.s-status-done; }
+            }
+            Rectangle {
+                vertical-stretch: 1;
+                min-height: 480px;
+                background: WbTheme.sunken;
+                border-radius: 8px;
+                if !WbState.s-has-result : WbEmpty {
+                    width: parent.width;
+                    height: parent.height;
+                    icon: "chart";
+                    title: "Тут з’явиться гістограма CDCH";
+                    subtitle: "Завантажте зображення, оберіть центр і натисніть «Згенерувати CDCH»";
+                }
+                if WbState.s-has-result : hist-box := VerticalLayout {
+                    padding: 12px;
+                    spacing: 8px;
+                    alignment: center;
+                    property <float> hs: min(1, (parent.width - 24px) / 480px);
+                    HorizontalLayout {
+                        alignment: center;
+                        Rectangle {
+                            width: 480px * hist-box.hs;
+                            height: 400px * hist-box.hs;
+                            background: white;
+                            border-radius: 4px;
+                            Image {
+                                width: parent.width;
+                                height: parent.height;
+                                source: WbState.s-hist;
+                                image-fit: fill;
+                            }
+                        }
+                    }
+                    Text {
+                        text: "кут напряму → · інтенсивність ↑";
+                        font-size: 11px;
+                        font-family: WbTheme.mono;
+                        color: WbTheme.text-3;
+                        horizontal-alignment: center;
+                    }
+                }
+            }
+            HorizontalLayout {
+                spacing: 16px;
+                opacity: WbState.s-has-result ? 1 : 0;
+                WbNote {
+                    text: "Змініть центр або крок і згенеруйте знову, щоб порівняти результати";
+                    vertical-alignment: center;
+                    horizontal-stretch: 1;
+                }
+                WbButton {
+                    text: "Зберегти PNG";
+                    enabled: WbState.s-has-result;
+                    clicked => { WbState.s-save-png(); }
+                }
+            }
+        }
+    }
+}

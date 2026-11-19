@@ -1,0 +1,133 @@
+// State of the simplified mode: a faithful replica of CDCH_Workbench_Clean.html.
+// Rust (app/src/simple.rs) implements the callbacks and writes the results.
+
+export struct WbTick {
+    frac: float,
+    label: string,
+}
+
+export struct WbChart {
+    // Plot-area left edge in px (width of the y labels plus padding).
+    left: float,
+    y-ticks: [WbTick],
+    x-ticks: [WbTick],
+    x-grid: [float],
+    bars: string,
+    line-a: string,
+    fill-a: string,
+    line-b: string,
+    fill-b: string,
+}
+
+export struct WbMetric {
+    label: string,
+    value: string,
+}
+
+export global WbState {
+    // 0 single CDCH, 1 image difference, 2 CDCH difference
+    in-out property <int> screen: 0;
+    in-out property <bool> nav-collapsed: false;
+    // Browser-style alert(); empty = hidden.
+    in-out property <string> alert;
+
+    // ---------- 01 · single image ----------
+    in property <bool> s-has-image;
+    in property <image> s-canvas;
+    in property <int> s-cw: 256;
+    in property <int> s-ch: 256;
+    in property <string> s-info: "Зображення не вибрано";
+    in-out property <string> s-x: "128";
+    in-out property <string> s-y: "128";
+    in property <float> s-marker-x: 128;
+    in property <float> s-marker-y: 128;
+    in-out property <string> s-step: "1";
+    in-out property <string> s-min: "0";
+    in-out property <string> s-max: "255";
+    in property <bool> s-has-result;
+    in property <image> s-hist;
+    in property <string> s-status: "Очікує зображення";
+    in property <bool> s-status-done;
+    in property <bool> s-busy;
+    callback s-open();
+    callback s-generate();
+    callback s-center();
+    callback s-intensity-center();
+    callback s-save-png();
+    callback s-pick(float, float);
+    callback s-x-edited();
+    callback s-y-edited();
+    callback s-step-edited();
+    callback s-slider(int, float);
+
+    // ---------- 02 · image difference ----------
+    in property <bool> d-a-loaded;
+    in property <bool> d-b-loaded;
+    in property <image> d-a-preview;
+    in property <image> d-b-preview;
+    in property <string> d-dims-a;
+    in property <string> d-dims-b;
+    in property <string> d-dims-r;
+    in-out property <float> d-tol: 10;
+    in-out property <string> d-tol-text: "10";
+    in-out property <float> d-bin: 4;
+    in-out property <string> d-bin-text: "4";
+    in-out property <bool> d-gray: true;
+    in-out property <bool> d-percent: false;
+    in-out property <bool> d-swap: false;
+    in property <bool> d-has-result;
+    in property <image> d-result;
+    in property <string> d-tol-disp;
+    in property <string> d-total;
+    in property <string> d-red-line;
+    in property <string> d-blue-line;
+    in property <string> d-same-line;
+    in property <string> d-size-note;
+    in property <WbChart> d-chart-red;
+    in property <WbChart> d-chart-blue;
+    in property <WbChart> d-chart-cdf;
+    callback d-open-a();
+    callback d-open-b();
+    callback d-recompute();
+    callback d-tol-slider(float);
+    callback d-tol-edited();
+    callback d-bin-slider(float);
+    callback d-bin-committed();
+    callback d-percent-toggled(bool);
+    callback d-option-toggled();
+
+    // ---------- 03 · CDCH difference ----------
+    in property <bool> c-a-loaded;
+    in property <bool> c-b-loaded;
+    in property <image> c-a-preview;
+    in property <image> c-b-preview;
+    in property <string> c-dims-a;
+    in property <string> c-dims-b;
+    in-out property <float> c-step-slider: 1;
+    in-out property <string> c-step: "1";
+    in-out property <int> c-center: 0;
+    in property <string> c-status: "Оберіть два зображення або візьміть пару з екрана 02.";
+    in property <bool> c-running;
+    in property <bool> c-has-result;
+    in property <image> c-map-a;
+    in property <image> c-map-b;
+    in property <image> c-map-signed;
+    in property <image> c-map-abs;
+    in property <int> c-rays: 360;
+    in property <[WbMetric]> c-metrics;
+    in property <string> c-angle-path;
+    in property <string> c-angle-max;
+    in property <string> c-int-path;
+    in property <string> c-int-max;
+    in-out property <string> c-probe: "Наведіть курсор на матрицю для значень";
+    callback c-open-a();
+    callback c-open-b();
+    callback c-reuse();
+    callback c-run();
+    callback c-step-edited();
+    callback c-step-slid(float);
+    callback c-save-json();
+    callback c-save-csv();
+    callback c-save-png();
+    callback c-probe-at(int, int) -> string;
+}

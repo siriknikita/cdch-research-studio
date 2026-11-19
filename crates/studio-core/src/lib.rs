@@ -14,6 +14,7 @@
 
 #![forbid(unsafe_code)]
 
+pub mod canvas_digits;
 pub mod cdch;
 pub mod export;
 pub mod loading;
@@ -24,6 +25,7 @@ pub mod provenance;
 pub mod render;
 pub mod settings;
 pub mod synthetic;
+pub mod workbench;
 
 pub use ferris_cdch;
 pub use image_diff;

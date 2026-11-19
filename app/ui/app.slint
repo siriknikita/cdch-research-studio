@@ -5,8 +5,10 @@ import { SingleScreen } from "single.slint";
 import { DifferenceScreen } from "difference.slint";
 import { CompareScreen } from "compare.slint";
 import { SettingsScreen } from "settings.slint";
+import { WbShell } from "wb/wb-shell.slint";
+import { WbState, WbTick, WbChart, WbMetric } from "wb/wb-state.slint";
 
-export { Theme, AppState, SingleState, DiffState, CompareState, ImageCard, Metric }
+export { Theme, AppState, SingleState, DiffState, CompareState, ImageCard, Metric, WbState, WbTick, WbChart, WbMetric }
 
 // One navigation entry. Large hit area, keyboard focusable, accessible as a tab.
 component NavItem inherits Rectangle {
@@ -114,6 +116,14 @@ component Sidebar inherits Rectangle {
             activate => { AppState.screen = 3; AppState.settings-changed(); }
         }
         Rectangle { vertical-stretch: 1; }
+        Button {
+            text: root.compact ? "S" : "Simplified mode";
+            accessible-label: "Switch to the simplified (Workbench) mode";
+            clicked => {
+                AppState.simplified = true;
+                AppState.settings-changed();
+            }
+        }
         if AppState.presentation : Button {
             text: root.compact ? "Exit" : "Exit presentation";
             accessible-label: "Exit presentation mode";
@@ -173,6 +183,12 @@ export component AppWindow inherits Window {
     keys := FocusScope {
         key-pressed(event) => {
             if (event.modifiers.control && !event.modifiers.shift) {
+                if (AppState.simplified) {
+                    if (event.text == "1") { WbState.screen = 0; return accept; }
+                    if (event.text == "2") { WbState.screen = 1; return accept; }
+                    if (event.text == "3") { WbState.screen = 2; return accept; }
+                    return reject;
+                }
                 if (event.text == "1") { AppState.screen = 0; AppState.settings-changed(); return accept; }
                 if (event.text == "2") { AppState.screen = 1; AppState.settings-changed(); return accept; }
                 if (event.text == "3") { AppState.screen = 2; AppState.settings-changed(); return accept; }
@@ -199,7 +215,18 @@ export component AppWindow inherits Window {
             return reject;
         }
 
-        HorizontalLayout {
+        if AppState.simplified : WbShell {
+            width: parent.width;
+            height: parent.height;
+            switch-to-advanced => {
+                AppState.simplified = false;
+                AppState.settings-changed();
+            }
+            screen-changed => { AppState.settings-changed(); }
+        }
+        if !AppState.simplified : HorizontalLayout {
+            width: parent.width;
+            height: parent.height;
             if !AppState.nav-right : Sidebar { compact: root.compact-nav; }
             VerticalLayout {
                 horizontal-stretch: 1;

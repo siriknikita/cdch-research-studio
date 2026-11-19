@@ -14,6 +14,7 @@ pub mod dialogs;
 pub mod difference;
 pub mod executor;
 pub mod selftest;
+pub mod simple;
 pub mod single;
 pub mod util;
 

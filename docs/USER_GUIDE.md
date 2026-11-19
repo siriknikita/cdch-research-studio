@@ -9,6 +9,16 @@ happened last, in red if something went wrong.
 Everything runs on your computer. Nothing is uploaded, and the program works without an
 internet connection.
 
+## Simplified mode (default)
+
+At first start the Studio shows the **simplified mode**, which reproduces the original
+CDCH Workbench page exactly: the same three screens (01 CDCH зображення, 02 Різниця
+зображень, 03 Різниця CDCH), the same controls, texts, defaults, messages and exported
+files. Its navigation is a column of tabs on the left; **« Згорнути** narrows it to the
+screen numbers, and **Ctrl+1/2/3** switch screens. Press **Розширений режим** at the bottom
+of the navigation for the advanced interface described below; in the advanced sidebar,
+**Simplified mode** returns. The Studio remembers the last mode.
+
 ## Opening images
 
 Press **Open image…** (or **Open A… / Open B…**), or press **Ctrl+O** (⌘O on a Mac); on

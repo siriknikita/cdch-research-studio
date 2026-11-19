@@ -12,7 +12,11 @@ pub trait Dialogs {
     /// Ask for a folder in which an export folder will be created.
     fn export_folder(&self) -> Option<PathBuf>;
     /// Ask for a PNG file name.
-    fn save_png(&self, default_name: &str) -> Option<PathBuf>;
+    fn save_png(&self, default_name: &str) -> Option<PathBuf> {
+        self.save_as(default_name, "PNG image", "png")
+    }
+    /// Ask for a file name to save, with one file type.
+    fn save_as(&self, default_name: &str, kind: &str, ext: &str) -> Option<PathBuf>;
 }
 
 /// Native dialogs (rfd). On Linux these use the XDG desktop portal or GTK.
@@ -30,11 +34,10 @@ impl Dialogs for NativeDialogs {
             .set_title("Choose where to create the export folder")
             .pick_folder()
     }
-    fn save_png(&self, default_name: &str) -> Option<PathBuf> {
+    fn save_as(&self, default_name: &str, kind: &str, ext: &str) -> Option<PathBuf> {
         rfd::FileDialog::new()
-            .set_title("Save PNG")
             .set_file_name(default_name)
-            .add_filter("PNG image", &["png"])
+            .add_filter(kind, &[ext])
             .save_file()
     }
 }
@@ -60,7 +63,13 @@ impl Dialogs for std::rc::Rc<ScriptedDialogs> {
     fn export_folder(&self) -> Option<PathBuf> {
         self.export_dir.borrow().clone()
     }
-    fn save_png(&self, _default_name: &str) -> Option<PathBuf> {
-        self.png_path.borrow().clone()
+    fn save_as(&self, default_name: &str, _kind: &str, _ext: &str) -> Option<PathBuf> {
+        // `png_path` is used for PNGs; other files go next to it under their default name.
+        let png = self.png_path.borrow().clone()?;
+        if default_name.ends_with(".png") {
+            Some(png)
+        } else {
+            Some(png.with_file_name(default_name))
+        }
     }
 }
