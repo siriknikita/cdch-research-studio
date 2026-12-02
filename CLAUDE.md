@@ -1,7 +1,8 @@
 # CDCH Research Studio — notes for Claude Code
 
-Native, offline desktop app (Rust + Slint 1.19) for CDCH research. All CDCH values come
-from **Ferris** (`ferris-cdch`, Git dependency on github.com/siriknikita/ferris-cdch, tag in
+Native, offline desktop app (Rust + Slint 1.19) for CDCH (circular distributed cumulative
+histogram; Melnyk and Muzyka, WSEAS Trans. Signal Process. 21 (2025)) research. All CDCH
+values come from **Ferris** (`ferris-cdch`, Git dependency on github.com/siriknikita/ferris-cdch, tag in
 Cargo.toml, commit in Cargo.lock). The Ferris source is usually checked out next to this
 repo at `../ferris`.
 

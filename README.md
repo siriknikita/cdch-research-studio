@@ -1,8 +1,10 @@
 # CDCH Research Studio
 
-A native, offline desktop application for research with the **CDCH** (cumulative
-directional colour histogram) algorithm. It replaces the browser-based "CDCH Workbench"
-with a faster, verifiable tool that keeps the same three research screens.
+A native, offline desktop application for research with the **CDCH** (circular
+distributed cumulative histogram) algorithm of Melnyk and Muzyka
+([WSEAS Transactions on Signal Processing 21 (2025)](https://doi.org/10.37394/232014.2025.21.17)).
+It replaces the browser-based "CDCH Workbench" with a faster, verifiable tool that keeps
+the same three research screens.
 
 ![Single-image CDCH screen](docs/screenshots/single_light.png)
 
