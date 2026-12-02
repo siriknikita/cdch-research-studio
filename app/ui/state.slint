@@ -24,6 +24,8 @@ export global AppState {
     in-out property <bool> presentation: false;
     // Simplified mode: the exact CDCH Workbench interface (default).
     in-out property <bool> simplified: true;
+    // False in builds with the `simplified-only` feature: no switch to the advanced mode.
+    in property <bool> advanced-available: true;
     in-out property <bool> nav-right: false;
     in-out property <float> ui-scale: 1.0;
     in-out property <int> alpha-choice: 0;

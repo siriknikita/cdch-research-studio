@@ -58,6 +58,12 @@ fn parse(args: &[String]) -> Result<Opts, String> {
             }
             "--dark" => o.dark = true,
             "--presentation" => o.presentation = true,
+            "--advanced" if cdch_research_studio::simple::SIMPLIFIED_ONLY => {
+                return Err(
+                    "--advanced: this build has no advanced interface (feature simplified-only)"
+                        .into(),
+                )
+            }
             "--advanced" => o.advanced = true,
             other => o.images.push(PathBuf::from(other)),
         }

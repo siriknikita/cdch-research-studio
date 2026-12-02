@@ -112,7 +112,7 @@ export component WbShell inherits Rectangle {
                             root.screen-changed();
                         }
                     }
-                    WbButton {
+                    if AppState.advanced-available : WbButton {
                         text: WbState.nav-collapsed ? "⇄" : "Розширений режим";
                         font-size: 12px;
                         accessible-label: "Розширений режим";
