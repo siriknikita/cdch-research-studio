@@ -110,14 +110,20 @@ fn raster(rgba: &[u8], w: usize, h: usize) -> SharedPixelBuffer<slint::Rgba8Pixe
     SharedPixelBuffer::clone_from_slice(rgba, w as u32, h as u32)
 }
 
+/// True in builds with the `simplified-only` feature (no advanced interface).
+pub const SIMPLIFIED_ONLY: bool = cfg!(feature = "simplified-only");
+
 pub fn apply_settings(ui: &crate::AppWindow, s: &studio_core::settings::Settings) {
     ui.global::<crate::AppState>()
-        .set_simplified(s.simplified_mode);
+        .set_simplified(s.simplified_mode || SIMPLIFIED_ONLY);
     ui.global::<WbState>().set_nav_collapsed(s.wb_nav_collapsed);
 }
 
 pub fn read_settings(ui: &crate::AppWindow, s: &mut studio_core::settings::Settings) {
-    s.simplified_mode = ui.global::<crate::AppState>().get_simplified();
+    // A simplified-only build keeps the saved choice for builds that have both modes.
+    if !SIMPLIFIED_ONLY {
+        s.simplified_mode = ui.global::<crate::AppState>().get_simplified();
+    }
     s.wb_nav_collapsed = ui.global::<WbState>().get_nav_collapsed();
 }
 

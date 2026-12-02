@@ -29,6 +29,27 @@ binary.
 | Windows | Windows 10 or newer; no runtime installation expected (Slint links statically). OpenGL is used by the default renderer; very old GPUs/drivers may need the software renderer (`SLINT_BACKEND=winit-software`). |
 | Linux | X11 or Wayland session; libraries `libgtk-3-0` (file dialogs), `libxkbcommon0`, `libfontconfig1`, OpenGL (Mesa). |
 
+## Windows 7, 8 and 8.1 (experimental)
+
+The standard Windows target requires Windows 10 (Rust 1.78 and later). For Windows 7–8.1
+the Studio can be cross-compiled from macOS to the tier-3 target `x86_64-win7-windows-gnu`
+with mingw-w64 (`brew install mingw-w64`) and `rust-src` for the pinned toolchain
+(`rustup component add rust-src`). `scripts/build-windows-legacy.sh` does the whole build
+and by default enables the `simplified-only` feature (no advanced interface):
+
+```sh
+scripts/build-windows-legacy.sh                   # simplified screens only, release
+scripts/build-windows-legacy.sh --with-advanced   # keep the advanced interface
+scripts/build-windows-legacy.sh --out ~/Downloads # also copy the .exe there
+```
+
+Other options: `--features LIST`, `--debug`, `--no-audit`; see `--help`.
+
+The result is a single `.exe` with the GCC runtime linked in. It imports only functions
+that exist on Windows 8 (checked with `x86_64-w64-mingw32-objdump -p`), but it links
+against the Universal C Runtime, which Windows 8.1 has only with update KB2999226 (or a
+Visual C++ 2015+ redistributable). The build has **not been run on Windows 7–8.1**.
+
 ## Windows-specific feature: window awareness (optional)
 
 `window-awareness` enumerates visible top-level windows of other processes with

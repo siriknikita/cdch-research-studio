@@ -201,6 +201,7 @@ fn set_about(ui: &AppWindow) {
     g.set_canonical_sha(info.canonical_sha256.into());
     g.set_platform(format!("{} {}", std::env::consts::OS, std::env::consts::ARCH).into());
     g.set_overlap_available(window_awareness::system_provider().is_some());
+    g.set_advanced_available(!crate::simple::SIMPLIFIED_ONLY);
 }
 
 fn apply_settings_to_ui(ui: &AppWindow, s: &Settings) {

@@ -35,6 +35,19 @@ cargo packager --release --formats app,dmg   # macOS bundle into dist/
 UI changes: always check screenshots (light, dark, --presentation, --size 900x600).
 Ferris tag only local? `scripts/use-local-ferris.sh ../ferris`, `scripts/update-ferris-lock.sh ../ferris`.
 
+## Windows builds
+- Windows 10+: target `x86_64-pc-windows-msvc`, only type-checked from macOS
+  (`cargo clippy --workspace --all-targets --target x86_64-pc-windows-msvc`), never run.
+- Windows 7/8/8.1: `scripts/build-windows-legacy.sh [--with-advanced] [--out DIR]`
+  (`--help` for all options). It cross-compiles to `x86_64-win7-windows-gnu` with
+  `-Zbuild-std`, uses the `simplified-only` feature by default (no advanced mode, no mode
+  switch) and fails if the .exe imports a Windows 10-only function: fix that, don't
+  skip it with `--no-audit`. Needs `brew install mingw-w64` and
+  `rustup component add rust-src`; ask before installing them. The .exe needs the UCRT
+  (KB2999226 on 8.1) and has not been run on Windows 7-8.1 (docs/PLATFORM_SUPPORT.md).
+- Touching the mode switch or settings? Also run clippy and tests with
+  `-p cdch-research-studio --features simplified-only`.
+
 ## Docs
 docs/IMPLEMENTATION_REPORT.md (state, evidence, open items), docs/TESTING.md,
 docs/PLATFORM_SUPPORT.md, docs/DATA_FORMATS.md, docs/adr/.

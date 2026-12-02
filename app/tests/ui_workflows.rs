@@ -7,8 +7,12 @@
 //! Native file dialogs, OS drag-and-drop and GPU rendering are not exercised here;
 //! see docs/TESTING.md for the manual checks.
 //!
+//! The scenario switches to the advanced interface, so it does not apply to builds
+//! with the `simplified-only` feature.
+//!
 //! The Slint platform can be initialised once per process, so all scenarios run in
 //! one test function, in order.
+#![cfg(not(feature = "simplified-only"))]
 
 use std::path::{Path, PathBuf};
 use std::rc::Rc;

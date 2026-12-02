@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+- Cargo feature `simplified-only` (off by default): builds the Studio with the simplified
+  (Workbench) screens only. The «Розширений режим» button is not shown, a saved
+  advanced-mode preference is ignored (and kept) and `--screenshot --advanced` is rejected. Used for
+  the Windows 7/8/8.1 build (docs/PLATFORM_SUPPORT.md).
+- `scripts/build-windows-legacy.sh`: cross-compiles the Windows 7/8/8.1 build
+  (`x86_64-win7-windows-gnu`, simplified-only by default; `--with-advanced`,
+  `--features`, `--debug`, `--out`, `--no-audit`) and checks the executable's imports for
+  Windows 10-only functions.
 - **Simplified mode** (now the default): a replica of the CDCH Workbench HTML interface
   and behaviour in Rust, with vertical, collapsible navigation tabs. Screen 01 draws the
   histogram canvas like the page; screen 02 reproduces the float32 pixel difference,
